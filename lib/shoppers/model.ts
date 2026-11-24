@@ -2,10 +2,12 @@ import { eq } from "drizzle-orm";
 import type { AccessScope } from "@/lib/auth/scope";
 import { db } from "@/lib/db";
 import { shoppers } from "@/lib/db/schema";
+import { assertLiveGatewayAvailable } from "@/lib/environment/gateway";
 
 const defaultGatewayModel = "openai/gpt-6.1-sol-fast";
 
 export async function getGatewayModel(scope: AccessScope) {
+  assertLiveGatewayAvailable();
   const [shopper] = await db
     .select({ modelId: shoppers.modelId })
     .from(shoppers)

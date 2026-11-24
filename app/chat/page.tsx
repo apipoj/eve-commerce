@@ -1,27 +1,43 @@
-import Link from "next/link";
-import { buttonVariants } from "@/components/ui/button";
-import { cn } from "@/lib/class-names";
+import { WebChat } from "@/components/shop/web-chat";
+import { getOrSetGuestId } from "@/lib/auth/guest";
+import { liveGatewayConfigured } from "@/lib/environment/gateway";
 
 export const metadata = {
   title: "Chat",
-  description: "Web Chat for the Thai and English shopping agent is next.",
+  description: "Thai and English Web Chat for the first-party catalog shopping agent.",
 };
 
-export default function ChatPage() {
+export default async function ChatPage() {
+  await getOrSetGuestId();
+  const liveTurnsEnabled = liveGatewayConfigured();
+
   return (
-    <div className="mx-auto flex max-w-lg flex-col gap-4">
-      <h1 className="type-page-title">แชทเว็บ / Web Chat</h1>
-      <p className="type-body">
-        ช่องทางหลักจะเป็น Web Chat ตามเฟรมเวิร์ก eve แต่ยังไม่มีคีย์โมเดลในรอบนี้ จึงยังไม่เปิดวงสนทนาจริง
-      </p>
-      <p className="type-body text-muted-foreground">
-        The main channel will be eve Web Chat. Live agent turns are deferred until Captain
-        approves a model key. This page is a UI placeholder built with the same UI SDK as the
-        storefront.
-      </p>
-      <Link className={cn(buttonVariants())} href="/shop">
-        เลือกสินค้าก่อน / Browse the catalog
-      </Link>
+    <div className="mx-auto flex max-w-2xl flex-col gap-4">
+      <div>
+        <h1 className="type-page-title">แชทเว็บ / Web Chat</h1>
+        <p className="type-body mt-2 text-muted-foreground">
+          ช่องทางหลักของร้าน ใช้บัญชีผู้เยี่ยมชมร่วมกับตะกร้าและออเดอร์บนหน้าร้าน
+        </p>
+      </div>
+      {liveTurnsEnabled ? (
+        <p className="type-caption rounded-lg border border-border bg-muted px-3 py-2">
+          Live turns use Vercel AI Gateway. The key is read from{" "}
+          <code>AI_GATEWAY_API_KEY</code>, or from Vercel OIDC when this app is deployed.
+        </p>
+      ) : (
+        <div className="type-body rounded-lg border border-border bg-muted px-3 py-2">
+          <p>
+            The chat shell builds and typechecks without a model key. Live agent turns need{" "}
+            <code>AI_GATEWAY_API_KEY</code> in <code>.env.local</code>, or a Vercel deployment with
+            AI Gateway OIDC.
+          </p>
+          <p className="mt-2 type-caption text-muted-foreground">
+            Do not copy a model or gateway key already on this machine. Set a Captain-approved key
+            as <code>AI_GATEWAY_API_KEY</code>, then restart <code>pnpm dev</code>.
+          </p>
+        </div>
+      )}
+      <WebChat liveTurnsEnabled={liveTurnsEnabled} />
     </div>
   );
 }
