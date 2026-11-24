@@ -44,7 +44,19 @@ export const env = createEnv({
     // Browser fallback
     KERNEL_API_KEY: requiredValue.optional(),
 
-    // Shopping
+    // Mock payment links. Tests must pass their own generated secret and
+    // must not read this value. A local default is only for development.
+    PAYMENT_LINK_SECRET: optionalWithLocalDefault(
+      z.string().refine((value) => value.trim().length >= 32, "PAYMENT_LINK_SECRET must contain at least 32 characters."),
+      "eve-commerce-local-payment-link-secret-0000",
+    ),
+
+    // Models through Vercel AI Gateway. Required for live Web Chat turns.
+    // Leave unset for typecheck, unit tests, and UI scaffolding.
+    // On Vercel, AI Gateway can use OIDC instead of this key.
+    AI_GATEWAY_API_KEY: requiredValue.optional(),
+
+    // Shopping (deferred integrations; leave unset)
     AGENTCARD_CLIENT_ID: requiredValue.optional(),
     AGENTCARD_CLIENT_SECRET: requiredValue.optional(),
     AGENTCARD_WEBHOOK_SECRET: requiredValue.optional(),

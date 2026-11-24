@@ -7,3 +7,4 @@ export * from "./schema/sessions";
 export * from "./schema/shoppers";
 export * from "./schema/workstreams";
 export * from "./schema/catalog";
+export * from "./schema/commerce";
