@@ -1,0 +1,10 @@
+title = "eve-commerce"
+# Default gitleaks rules plus local allowlists for documented development defaults.
+[allowlist]
+  description = "Local Docker Compose and documented examples, not production secrets"
+  paths = [
+    '''^\.env\.example$''',
+    '''^\.gitleaks\.toml$''',
+    '''^NOTICE$''',
+    '''^LICENSE$''',
+  ]

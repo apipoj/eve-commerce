@@ -1,0 +1,10 @@
+Eve Commerce is based on the Vercel eve Commerce Platform template:
+https://github.com/vercel/eve/tree/main/apps/templates/eve-commerce-platform-template
+
+The template is Copyright (c) 2026 Vercel, Inc. and is licensed under the
+MIT License. The original LICENSE file is included in this repository.
+
+This project copies selected template files into a new git history. It does
+not include the vercel/eve monorepo history. Added catalog, storefront,
+search, and mock payment work is listed in the README "Changes from the
+template" table.

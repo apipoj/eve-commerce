@@ -1,0 +1,8 @@
+#!/bin/sh
+# Scan staged changes for secrets before each commit.
+if ! command -v gitleaks >/dev/null 2>&1; then
+  echo "gitleaks is not installed. Install it or run: pnpm exec -- no."
+  echo "Refusing to commit without a secret scan."
+  exit 1
+fi
+gitleaks protect --staged --no-banner --redact --config .gitleaks.toml
