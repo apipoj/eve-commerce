@@ -2,8 +2,10 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/class-names";
+import { getOrSetGuestId } from "@/lib/auth/guest";
 
-export function ShopShell({ children }: { children: ReactNode }) {
+export async function ShopShell({ children }: { children: ReactNode }) {
+  await getOrSetGuestId();
   return (
     <div className="min-h-screen bg-background text-foreground">
       <header className="border-b border-border">
@@ -15,8 +17,8 @@ export function ShopShell({ children }: { children: ReactNode }) {
             <Link className={cn(buttonVariants({ size: "sm", variant: "ghost" }))} href="/shop">
               สินค้า / Shop
             </Link>
-            <Link className={cn(buttonVariants({ size: "sm", variant: "ghost" }))} href="/pay/demo">
-              ชำระเงินทดลอง / Demo pay
+            <Link className={cn(buttonVariants({ size: "sm", variant: "ghost" }))} href="/cart">
+              ตะกร้า / Cart
             </Link>
             <Link className={cn(buttonVariants({ size: "sm", variant: "ghost" }))} href="/chat">
               แชท / Chat

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Button } from "@/components/ui/button";
 import { buttonVariants } from "@/components/ui/button";
+import { AddToCartButton } from "@/components/shop/add-to-cart-button";
 import { cn } from "@/lib/class-names";
 import { formatThb } from "@/lib/catalog/money";
 import { getProductById } from "@/lib/catalog/store";
@@ -30,9 +30,7 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
       <p className="type-body text-muted-foreground">{product.descriptionEn}</p>
       <p className="type-caption">คงเหลือ / Stock: {product.stock}</p>
       <div className="flex flex-wrap gap-2">
-        <Button disabled type="button">
-          ใส่ตะกร้า / Add to cart (coming 27-30 Nov)
-        </Button>
+        <AddToCartButton productId={product.id} />
         <Link className={cn(buttonVariants({ variant: "outline" }))} href="/shop">
           กลับไปหน้าร้าน / Back to shop
         </Link>
