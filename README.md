@@ -17,12 +17,12 @@ The template assistant was named evey and shopped external merchants over iMessa
 | Git history | Part of the vercel/eve monorepo | Fresh history in `apipoj/eve-commerce` |
 | Agent name | evey | Shop |
 | Catalog | No first-party catalog; Agentcard shops external merchants | Owned fake general-goods catalog (Thai and English, THB) |
-| Payments | Agentcard approval links | Mock signed payment link only (no Agentcard, no live keys) |
-| Channel | iMessage via Linq | Web Chat is the planned main channel; Day 1 ships a storefront and a mock pay page. LINE and iMessage come later |
-| UI | Setup app already uses [UI SDK](https://github.com/vercel-labs/ui) (`@ui-sdk/react`) | Same library for storefront, catalog, and the mock pay page |
+| Payments | Agentcard approval links | Signed expiring mock payment links at `/pay/<token>`; only the demo button marks an order paid |
+| Channel | iMessage via Linq | Web Chat at `/chat` with guest/demo-tenant auth is the main channel. LINE and iMessage come later |
+| UI | Setup app already uses [UI SDK](https://github.com/vercel-labs/ui) (`@ui-sdk/react`) | Same library for storefront, catalog, mock pay, and the `/chat` shell |
 | Search | Merchant URL / USD watches | Thai and English catalog search with `pg_trgm` and `ILIKE` |
 | Secrets | Deploy button and marketplace integrations | `.env.example` has key names only; gitleaks hook and CI scan the full history |
-| Models | AI Gateway / `eve dev` | Day 1 builds and tests without a model key; live-LLM evals are stubbed or skipped |
+| Models | AI Gateway / `eve dev` | Typecheck, tests, and the `/chat` UI work without a model key; live turns need `AI_GATEWAY_API_KEY` or Vercel OIDC |
 
 ## Local development
 
@@ -32,7 +32,10 @@ Requires Node.js 24, pnpm 12 (see `packageManager` in `package.json`), and Docke
 cp .env.example .env.local
 # Set DATABASE_URL and DATABASE_URL_UNPOOLED to:
 # postgres://postgres:postgres@127.0.0.1:54329/eve_commerce
-# Leave Agentcard, Linq, Kernel, Blob, and AI Gateway keys unset.
+# Leave Agentcard, Linq, Kernel, and Blob keys unset.
+# Leave AI_GATEWAY_API_KEY unset unless Captain approved a key for live Web Chat.
+# PAYMENT_LINK_SECRET is optional in local development (a documented default is used).
+# Tests generate their own payment-link secret and must not read this value.
 
 pnpm install
 git config core.hooksPath .githooks
@@ -46,7 +49,7 @@ pnpm dev
 
 Then open [http://127.0.0.1:3000/shop](http://127.0.0.1:3000/shop). Do not set `EVEY_LOCAL_PHONE_AUTH=1` if the dev server is tunneled or exposed.
 
-`pnpm dev:agent` and live evals need an AI Gateway (or other model) key. Do not use a key already on the machine unless Captain has approved that specific key. Until then, skip live-LLM evals.
+Live Web Chat turns and `pnpm dev:agent` need `AI_GATEWAY_API_KEY` in `.env.local`, or a Vercel deployment with AI Gateway OIDC. Do not use a key already on the machine unless Captain has approved that specific key. Until then, skip live-LLM evals. The `/chat` page still renders and typechecks without a key.
 
 ## Scripts
 
@@ -55,7 +58,7 @@ Then open [http://127.0.0.1:3000/shop](http://127.0.0.1:3000/shop). Do not set `
 | `pnpm db:up` / `pnpm db:down` | Start or stop local Postgres |
 | `pnpm db:migrate` | Apply Drizzle migrations |
 | `pnpm db:seed` | Seed about 30 fake general-goods products |
-| `pnpm test` | Unit and catalog tests (no live model calls) |
+| `pnpm test` | Unit, catalog, cart, stock, order, and payment-link tests (no live model calls) |
 | `pnpm typecheck` | `next typegen` and `tsc` |
 | `pnpm gitleaks` | Full-history secret scan |
 
@@ -65,12 +68,18 @@ Do not run `pnpm deploy` without Captain's GO.
 
 Storefront and setup UI use [`@ui-sdk/react`](https://www.npmjs.com/package/@ui-sdk/react) from [vercel-labs/ui](https://github.com/vercel-labs/ui). Install is `pnpm add @ui-sdk/core @ui-sdk/react`. This Next.js app uses the React package, not the vendored `@ui-sdk/web` browser build that the Spark Stand site used.
 
+## Payments and Web Chat
+
+- Cart and `create-order` reserve stock and return a signed payment URL. The HMAC secret is `PAYMENT_LINK_SECRET` (32+ characters). Local development can use the documented default; tests must generate their own secret.
+- Open `/pay/<token>` to review a demo order. Only the demo button on that page marks an order paid. There are no card fields.
+- Web Chat at `/chat` uses `useEveAgent` from `eve/react` and `@ui-sdk/react`. The same `eve_commerce_guest` cookie identifies the shopper on the storefront and in chat (`guest-demo` authenticator, demo tenant).
+- Plug a Captain-approved model key in as `AI_GATEWAY_API_KEY` in `.env.local`. On Vercel, AI Gateway can use OIDC instead. Do not copy a key already on this machine.
+
 ## What is deferred
 
-- Web Chat as the main shopping channel (top of the 27-30 Nov plan)
-- Cart, `create_order`, and signed mock payment links (the `/pay/demo` page is a UI stub)
+- Live Web Chat turns, until Captain approves a model key
 - LINE and iMessage/Linq
 - Agentcard (sandbox or otherwise)
 - Kernel browser research
-- Live-LLM evals, until Captain approves a model key
+- Live-LLM evals
 - Public repository, deploy, and any X post
