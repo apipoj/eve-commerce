@@ -1,8 +1,47 @@
 import { Fragment, type ReactNode } from "react";
+import Link from "next/link";
+
+const MARK_PATTERN = /(\*\*([^*]+)\*\*|\*([^*\n]+)\*|`([^`]+)`|\[([^\]]+)\]\((https?:\/\/[^\s)]+|\/[^\s)]+)\)|(https?:\/\/[^\s<]+))/g;
+
+function isInternalHref(href: string) {
+  if (href.startsWith("/")) return true;
+  try {
+    const url = new URL(href);
+    return url.hostname === "127.0.0.1" || url.hostname === "localhost";
+  } catch {
+    return false;
+  }
+}
+
+function pathFromHref(href: string) {
+  if (href.startsWith("/")) return href;
+  try {
+    const url = new URL(href);
+    return `${url.pathname}${url.search}${url.hash}`;
+  } catch {
+    return href;
+  }
+}
+
+function renderLink(href: string, label: string, key: string) {
+  const className = "break-all text-hivis underline-offset-2 transition-colors hover:text-ink hover:underline";
+  if (isInternalHref(href)) {
+    return (
+      <Link className={className} href={pathFromHref(href)} key={key}>
+        {label}
+      </Link>
+    );
+  }
+  return (
+    <a className={className} href={href} key={key} rel="noreferrer" target="_blank">
+      {label}
+    </a>
+  );
+}
 
 function inlinePieces(text: string, keyPrefix: string): ReactNode[] {
   const nodes: ReactNode[] = [];
-  const pattern = /(\*\*([^*]+)\*\*|\*([^*\n]+)\*|`([^`]+)`)/g;
+  const pattern = new RegExp(MARK_PATTERN.source, "g");
   let last = 0;
   let match: RegExpExecArray | null;
   let index = 0;
@@ -11,7 +50,14 @@ function inlinePieces(text: string, keyPrefix: string): ReactNode[] {
     const key = `${keyPrefix}-${index}`;
     if (match[2]) nodes.push(<strong key={key}>{match[2]}</strong>);
     else if (match[3]) nodes.push(<em key={key}>{match[3]}</em>);
-    else if (match[4]) nodes.push(<code key={key}>{match[4]}</code>);
+    else if (match[4]) {
+      nodes.push(
+        <code className="bg-chalk px-1 font-mono text-sm" key={key}>
+          {match[4]}
+        </code>,
+      );
+    } else if (match[5] && match[6]) nodes.push(renderLink(match[6], match[5], key));
+    else if (match[7]) nodes.push(renderLink(match[7], match[7], key));
     last = match.index + match[0].length;
     index += 1;
   }
@@ -50,7 +96,7 @@ export function ChatMarkdown({ text }: { text: string }) {
     }
     if (paragraph.length > 0) {
       blocks.push(
-        <p className="whitespace-pre-wrap" key={`p-${index}`}>
+        <p className="type-body whitespace-pre-wrap" key={`p-${index}`}>
           {paragraph.map((line, lineIndex) => (
             <Fragment key={`l-${index}-${lineIndex}`}>
               {lineIndex > 0 ? "\n" : null}

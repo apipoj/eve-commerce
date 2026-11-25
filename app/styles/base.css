@@ -60,3 +60,42 @@
     --shop-chrome-height: 11.5rem;
   }
 }
+
+.desk-grid {
+  background-color: var(--chalk);
+  background-image:
+    linear-gradient(color-mix(in srgb, var(--blueprint) 8%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--blueprint) 8%, transparent) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+
+.desk-crop-mark {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  border-color: var(--ink);
+  border-style: solid;
+  pointer-events: none;
+  z-index: 2;
+}
+.desk-crop-tl { top: -1px; left: -1px; border-width: 2px 0 0 2px; }
+.desk-crop-tr { top: -1px; right: -1px; border-width: 2px 2px 0 0; }
+.desk-crop-bl { bottom: -1px; left: -1px; border-width: 0 0 2px 2px; }
+.desk-crop-br { bottom: -1px; right: -1px; border-width: 0 2px 2px 0; }
+
+@keyframes chat-dot {
+  0%, 80%, 100% { opacity: 0.25; transform: translateY(0); }
+  40% { opacity: 1; transform: translateY(-1px); }
+}
+.chat-dot {
+  display: inline-block;
+  width: 0.4rem;
+  height: 0.4rem;
+  background: var(--ink);
+  animation: chat-dot 1s ease-in-out infinite;
+}
+.chat-dot:nth-child(2) { animation-delay: 0.15s; background: var(--graphite); }
+.chat-dot:nth-child(3) { animation-delay: 0.3s; background: var(--hivis); }
+@media (prefers-reduced-motion: reduce) {
+  .chat-dot { animation: none; opacity: 1; transform: none; }
+}
