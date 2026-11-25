@@ -5,6 +5,7 @@ import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ChatMarkdown } from "@/components/shop/chat-markdown";
+import { cn } from "@/lib/class-names";
 
 function messageText(parts: readonly { type: string; text?: string }[]) {
   return parts
@@ -45,30 +46,27 @@ export function WebChat({ liveTurnsEnabled }: { liveTurnsEnabled: boolean }) {
   }
 
   return (
-    <div className="flex min-h-[28rem] flex-col overflow-hidden rounded-xl border border-border bg-card">
-      <div className="flex flex-1 flex-col gap-3 overflow-y-auto p-4">
+    <div className="flex min-h-[28rem] flex-col overflow-hidden border border-rule bg-chalk">
+      <div className="flex flex-1 flex-col gap-4 overflow-y-auto p-4 sm:p-6">
         {messages.length === 0 ? (
-          <p className="type-body text-muted-foreground">
-            ทักมาเป็นภาษาไทยหรืออังกฤษได้ / Say hello in Thai or English.
-          </p>
+          <p className="text-graphite">ทักมาเป็นภาษาไทยหรืออังกฤษได้ / Say hello in Thai or English.</p>
         ) : (
           messages.map((message) => {
             const text = messageText(message.parts);
             const tools = message.parts.filter((part) => part.type === "tool");
             if (!text && tools.length === 0) return null;
+            const isUser = message.role === "user";
             return (
               <div
-                className={
-                  message.role === "user"
-                    ? "ml-8 rounded-lg bg-primary px-3 py-2 text-primary-foreground"
-                    : "mr-8 rounded-lg bg-muted px-3 py-2"
-                }
+                className={cn(
+                  isUser
+                    ? "ml-8 bg-ink px-4 py-3 text-paper"
+                    : "mr-8 border border-rule bg-paper px-4 py-3 text-ink",
+                )}
                 key={message.id}
               >
                 {tools.length > 0 ? (
-                  <p className="type-caption text-muted-foreground">
-                    {uniqueToolLabels(tools).join(" · ")}
-                  </p>
+                  <p className="label-mono mb-2 text-graphite">{uniqueToolLabels(tools).join(" · ")}</p>
                 ) : null}
                 {text ? <ChatMarkdown text={text} /> : null}
               </div>
@@ -77,13 +75,14 @@ export function WebChat({ liveTurnsEnabled }: { liveTurnsEnabled: boolean }) {
         )}
       </div>
       {error ? (
-        <p className="border-t border-border px-4 py-2 type-caption text-destructive" role="alert">
+        <p className="border-t border-rule px-4 py-3 text-sm text-hivis" role="alert">
           {error.message}
         </p>
       ) : null}
-      <form className="flex gap-2 border-t border-border p-3" onSubmit={onSubmit}>
+      <form className="flex items-end gap-2 border-t border-rule bg-paper p-3 sm:p-4" onSubmit={onSubmit}>
         <Input
           aria-label="Message"
+          className="h-12 rounded-none border-0 border-b-2 border-ink bg-transparent px-1 shadow-none focus-visible:border-hivis focus-visible:ring-0"
           disabled={!liveTurnsEnabled || busy}
           onChange={(event) => setDraft(event.target.value)}
           placeholder={
@@ -93,7 +92,7 @@ export function WebChat({ liveTurnsEnabled }: { liveTurnsEnabled: boolean }) {
           }
           value={draft}
         />
-        <Button disabled={!liveTurnsEnabled || busy || draft.trim().length === 0} type="submit">
+        <Button disabled={!liveTurnsEnabled || busy || draft.trim().length === 0} size="store" type="submit" variant="store">
           ส่ง / Send
         </Button>
       </form>

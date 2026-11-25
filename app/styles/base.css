@@ -8,6 +8,18 @@
   }
 }
 
+.storefront {
+  min-height: 100vh;
+  color: var(--ink);
+  background-color: var(--paper);
+  background-image:
+    radial-gradient(circle at 25% 110%, color-mix(in srgb, var(--hivis) 4%, transparent) 0, transparent 45%),
+    linear-gradient(rgb(14 14 14 / 3.5%) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(14 14 14 / 3.5%) 1px, transparent 1px);
+  background-size: auto, 48px 48px, 48px 48px;
+  background-position: 0 0, -1px -1px, -1px -1px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   [data-slot="dialog-content"],
   [data-slot="dialog-overlay"],
@@ -15,4 +27,29 @@
     animation: none !important;
     transition: none !important;
   }
+}
+
+.scrollbar-hide {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.scrollbar-hide::-webkit-scrollbar {
+  display: none;
+}
+
+.plate-grid::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.1;
+  background-image:
+    linear-gradient(color-mix(in srgb, var(--paper) 40%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--paper) 40%, transparent) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+.dot-grid-paper {
+  background-image: radial-gradient(color-mix(in srgb, var(--paper) 60%, transparent) 1px, transparent 1px);
+  background-size: 24px 24px;
 }

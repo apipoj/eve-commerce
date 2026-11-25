@@ -1,18 +1,23 @@
 import type { Metadata } from "next";
-import { Geist_Mono, IBM_Plex_Sans_Thai, Inter } from "next/font/google";
+import { Bai_Jamjuree, IBM_Plex_Sans_Thai, JetBrains_Mono } from "next/font/google";
 import { ThemeProvider } from "@/components/theme-provider";
 import { applicationOrigin } from "@/lib/environment/origin";
 import "./globals.css";
 
-const inter = Inter({ subsets: ["latin"], axes: ["opsz"], variable: "--font-inter" });
+const baiJamjuree = Bai_Jamjuree({
+  subsets: ["thai", "latin"],
+  weight: ["500", "600", "700"],
+  variable: "--font-bai-jamjuree",
+});
 const ibmPlexSansThai = IBM_Plex_Sans_Thai({
   subsets: ["thai", "latin"],
-  weight: ["400", "500", "600"],
+  weight: ["300", "400", "500", "600"],
   variable: "--font-ibm-plex-sans-thai",
 });
-const geistMono = Geist_Mono({
+const jetbrainsMono = JetBrains_Mono({
   subsets: ["latin"],
-  variable: "--font-geist-mono",
+  weight: ["400", "500", "600"],
+  variable: "--font-jetbrains-mono",
 });
 
 export const metadata: Metadata = {
@@ -23,7 +28,11 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html className={`${inter.variable} ${ibmPlexSansThai.variable} ${geistMono.variable}`} lang="en" suppressHydrationWarning>
+    <html
+      className={`${baiJamjuree.variable} ${ibmPlexSansThai.variable} ${jetbrainsMono.variable}`}
+      lang="th"
+      suppressHydrationWarning
+    >
       <body>
         <ThemeProvider>{children}</ThemeProvider>
       </body>
