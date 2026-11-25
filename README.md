@@ -22,7 +22,7 @@ The template assistant was named evey and shopped external merchants over iMessa
 | UI | Setup app already uses [UI SDK](https://github.com/vercel-labs/ui) (`@ui-sdk/react`) | Same library for storefront, catalog, mock pay, and the `/chat` shell |
 | Search | Merchant URL / USD watches | Thai and English catalog search with `pg_trgm` and `ILIKE` |
 | Secrets | Deploy button and marketplace integrations | `.env.example` has key names only; gitleaks hook and CI scan the full history |
-| Models | AI Gateway / `eve dev` | Typecheck, tests, and the `/chat` UI work without a model key; live turns need `AI_GATEWAY_API_KEY` or Vercel OIDC |
+| Models | AI Gateway / `eve dev` | Direct Claude Sonnet 5.5 via `ANTHROPIC_API_KEY`, with `AI_GATEWAY_API_KEY` / Vercel AI Gateway OIDC as a fallback; typecheck, tests, and the `/chat` UI work without a model key |
 
 ## Local development
 
@@ -33,7 +33,10 @@ cp .env.example .env.local
 # Set DATABASE_URL and DATABASE_URL_UNPOOLED to:
 # postgres://postgres:postgres@127.0.0.1:54329/eve_commerce
 # Leave Agentcard, Linq, Kernel, and Blob keys unset.
-# Leave AI_GATEWAY_API_KEY unset unless Captain approved a key for live Web Chat.
+# For live Web Chat, set a Captain-approved ANTHROPIC_API_KEY for direct Claude Sonnet 5.5.
+# AI_GATEWAY_API_KEY / Vercel AI Gateway OIDC is the optional fallback.
+# Leave both model keys unset for typecheck, tests, and the /chat shell.
+# Do not reuse a model or gateway key already on this machine.
 # PAYMENT_LINK_SECRET is optional in local development (a documented default is used).
 # Tests generate their own payment-link secret and must not read this value.
 
@@ -49,7 +52,7 @@ pnpm dev
 
 Then open [http://127.0.0.1:3000/shop](http://127.0.0.1:3000/shop). Do not set `EVEY_LOCAL_PHONE_AUTH=1` if the dev server is tunneled or exposed.
 
-Live Web Chat turns and `pnpm dev:agent` need `AI_GATEWAY_API_KEY` in `.env.local`, or a Vercel deployment with AI Gateway OIDC. Do not use a key already on the machine unless Captain has approved that specific key. Until then, skip live-LLM evals. The `/chat` page still renders and typechecks without a key.
+Live Web Chat turns and `pnpm dev:agent` prefer `ANTHROPIC_API_KEY` in `.env.local` for direct Claude Sonnet 5.5. Captain approved the Anthropic path. The fallback is `AI_GATEWAY_API_KEY` or a Vercel deployment with AI Gateway OIDC. Use a Captain-approved key, and do not reuse a model or gateway key already on this machine. Typecheck, tests, and the `/chat` shell work without a key. Live-LLM evals can run when a live provider is configured; cases that call `t.judge()` still need Gateway.
 
 ## Scripts
 
@@ -73,13 +76,11 @@ Storefront and setup UI use [`@ui-sdk/react`](https://www.npmjs.com/package/@ui-
 - Cart and `create-order` reserve stock and return a signed payment URL. The HMAC secret is `PAYMENT_LINK_SECRET` (32+ characters). Local development can use the documented default; tests must generate their own secret.
 - Open `/pay/<token>` to review a demo order. Only the demo button on that page marks an order paid. There are no card fields.
 - Web Chat at `/chat` uses `useEveAgent` from `eve/react` and `@ui-sdk/react`. The same `eve_commerce_guest` cookie identifies the shopper on the storefront and in chat (`guest-demo` authenticator, demo tenant).
-- Plug a Captain-approved model key in as `AI_GATEWAY_API_KEY` in `.env.local`. On Vercel, AI Gateway can use OIDC instead. Do not copy a key already on this machine.
+- Set a Captain-approved `ANTHROPIC_API_KEY` in `.env.local` for direct Claude Sonnet 5.5. It takes priority over Gateway and the shopper's saved model, and settings shows the fixed active model. Alternatively, use `AI_GATEWAY_API_KEY` / Vercel AI Gateway OIDC, with the existing model selector. Do not copy a key already on this machine.
 
 ## What is deferred
 
-- Live Web Chat turns, until Captain approves a model key
 - LINE and iMessage/Linq
 - Agentcard (sandbox or otherwise)
 - Kernel browser research
-- Live-LLM evals
 - Public repository, deploy, and any X post

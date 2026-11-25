@@ -5,7 +5,8 @@
 //
 // Shopping is stubbed and the browser service is pinned to an unreachable
 // address, so evals never reach a real store or cloud browser. Model calls
-// still need AI_GATEWAY_API_KEY (or a Vercel OIDC token) in .env.local.
+// need ANTHROPIC_API_KEY or AI_GATEWAY_API_KEY / Vercel AI Gateway OIDC.
+// Cases that call t.judge() still need Gateway for the typesafe-ai/jev judge.
 import { spawnSync } from "node:child_process";
 
 const localDatabaseUrl = "postgresql://postgres:postgres@127.0.0.1:54329/eve_commerce";

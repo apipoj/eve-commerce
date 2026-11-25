@@ -2,8 +2,9 @@ import { CpuIcon } from "lucide-react";
 import { Suspense, type ReactNode } from "react";
 import { requirePageScope } from "@/lib/auth/next";
 import type { AccessScope } from "@/lib/auth/scope";
-import { getGatewayModel } from "@/lib/shoppers/model";
-import { PreferenceCard, PreferenceRowSkeleton } from "../_components/preference-row";
+import { aiGatewayConfigured, anthropicDirectConfigured } from "@/lib/environment/gateway";
+import { getActiveModelLabel } from "@/lib/shoppers/model";
+import { PreferenceCard, PreferenceRow, PreferenceRowSkeleton } from "../_components/preference-row";
 import { ModelSelector } from "./_components/model-selector";
 import { ThemeSelect } from "./_components/theme-select";
 
@@ -39,7 +40,11 @@ export default async function Page() {
 }
 
 async function ModelPreference({ scope }: { readonly scope: AccessScope }) {
-  return <ModelSelector modelId={await getGatewayModel(scope)} />;
+  const modelLabel = await getActiveModelLabel(scope);
+  if (anthropicDirectConfigured() || !aiGatewayConfigured()) {
+    return <PreferenceRow icon={CpuIcon} title="Active model" detail={modelLabel} action={null} />;
+  }
+  return <ModelSelector modelId={modelLabel} />;
 }
 
 function SettingsSection({

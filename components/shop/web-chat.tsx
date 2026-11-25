@@ -77,7 +77,9 @@ export function WebChat({ liveTurnsEnabled }: { liveTurnsEnabled: boolean }) {
           disabled={!liveTurnsEnabled || busy}
           onChange={(event) => setDraft(event.target.value)}
           placeholder={
-            liveTurnsEnabled ? "พิมพ์ข้อความ / Type a message" : "Needs AI_GATEWAY_API_KEY for live turns"
+            liveTurnsEnabled
+              ? "พิมพ์ข้อความ / Type a message"
+              : "Needs ANTHROPIC_API_KEY or AI_GATEWAY_API_KEY / Vercel OIDC"
           }
           value={draft}
         />

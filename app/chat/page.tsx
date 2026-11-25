@@ -1,6 +1,6 @@
 import { WebChat } from "@/components/shop/web-chat";
 import { getOrSetGuestId } from "@/lib/auth/guest";
-import { liveGatewayConfigured } from "@/lib/environment/gateway";
+import { anthropicDirectConfigured, liveGatewayConfigured } from "@/lib/environment/gateway";
 
 export const metadata = {
   title: "Chat",
@@ -21,19 +21,29 @@ export default async function ChatPage() {
       </div>
       {liveTurnsEnabled ? (
         <p className="type-caption rounded-lg border border-border bg-muted px-3 py-2">
-          Live turns use Vercel AI Gateway. The key is read from{" "}
-          <code>AI_GATEWAY_API_KEY</code>, or from Vercel OIDC when this app is deployed.
+          {anthropicDirectConfigured() ? (
+            <>
+              Live turns use direct Claude Sonnet 5.5 via <code>ANTHROPIC_API_KEY</code>.
+              The fallback is <code>AI_GATEWAY_API_KEY</code> / Vercel AI Gateway OIDC.
+            </>
+          ) : (
+            <>
+              Live turns use Vercel AI Gateway via <code>AI_GATEWAY_API_KEY</code> or Vercel
+              AI Gateway OIDC. Set <code>ANTHROPIC_API_KEY</code> to use direct Claude Sonnet 5.5.
+            </>
+          )}
         </p>
       ) : (
         <div className="type-body rounded-lg border border-border bg-muted px-3 py-2">
           <p>
             The chat shell builds and typechecks without a model key. Live agent turns need{" "}
-            <code>AI_GATEWAY_API_KEY</code> in <code>.env.local</code>, or a Vercel deployment with
-            AI Gateway OIDC.
+            <code>ANTHROPIC_API_KEY</code> for direct Claude Sonnet 5.5, or{" "}
+            <code>AI_GATEWAY_API_KEY</code> / Vercel AI Gateway OIDC.
           </p>
           <p className="mt-2 type-caption text-muted-foreground">
             Do not copy a model or gateway key already on this machine. Set a Captain-approved key
-            as <code>AI_GATEWAY_API_KEY</code>, then restart <code>pnpm dev</code>.
+            as <code>ANTHROPIC_API_KEY</code> or <code>AI_GATEWAY_API_KEY</code> in{" "}
+            <code>.env.local</code>, then restart <code>pnpm dev</code>.
           </p>
         </div>
       )}

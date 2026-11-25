@@ -1,7 +1,9 @@
 import { gateway } from "ai";
+import { aiGatewayConfigured } from "@/lib/environment/gateway";
 import { modelCatalogSchema } from "./catalog";
 
 export async function readModelCatalog() {
+  if (!aiGatewayConfigured()) return [];
   const { models } = await gateway.getAvailableModels();
   return modelCatalogSchema.parse(
     models

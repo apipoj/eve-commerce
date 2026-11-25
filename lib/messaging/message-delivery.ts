@@ -62,6 +62,31 @@ export const sendMessageOutputSchema = z.discriminatedUnion("kind", [
   linkOutputSchema,
 ]);
 
+// Anthropic's Messages API requires input_schema.type at the root. A
+// discriminated union JSON Schema is only `{ oneOf: [...] }`, which returns
+// 400 tools.N.custom.input_schema.type. Keep the union for validation and
+// typings; expose a root object schema to the tool.
+export const sendMessageToolInputSchema = z
+  .strictObject({
+    attachments: messageOutputFields.attachments,
+    kind: z.enum(["message", "link"]),
+    links: messageOutputFields.links,
+    replyTo: replyReferenceSchema.optional(),
+    text: messageOutputFields.text,
+    url: nativeLinkSchema.optional(),
+  })
+  .superRefine((value, context) => {
+    const parsed = sendMessageOutputSchema.safeParse(value);
+    if (parsed.success) return;
+    for (const issue of parsed.error.issues) {
+      context.addIssue({
+        code: "custom",
+        message: issue.message,
+        path: issue.path,
+      });
+    }
+  });
+
 export const sendMessageToolResultSchema = z.object({
   kind: z.literal("tool-result"),
   output: sendMessageOutputSchema,

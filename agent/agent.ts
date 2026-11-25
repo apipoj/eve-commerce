@@ -1,5 +1,5 @@
-// The model id comes from getGatewayModel. Live turns require
-// AI_GATEWAY_API_KEY in the environment, or Vercel AI Gateway OIDC.
+// The model comes from getGatewayModel. Live turns require ANTHROPIC_API_KEY,
+// or AI_GATEWAY_API_KEY / Vercel AI Gateway OIDC.
 // Typecheck and the /chat UI work without a key.
 import { defineAgent, defineDynamic } from "eve";
 import { getGatewayModel } from "@/lib/shoppers/model";

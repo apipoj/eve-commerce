@@ -1,13 +1,30 @@
 import { eq } from "drizzle-orm";
+import type { LanguageModel } from "ai";
+import { anthropicDirectModel, anthropicDirectModelLabel } from "@/lib/models/anthropic-direct";
 import type { AccessScope } from "@/lib/auth/scope";
 import { db } from "@/lib/db";
 import { shoppers } from "@/lib/db/schema";
-import { assertLiveGatewayAvailable } from "@/lib/environment/gateway";
+import {
+  aiGatewayConfigured,
+  anthropicDirectConfigured,
+  assertLiveGatewayAvailable,
+} from "@/lib/environment/gateway";
 
 const defaultGatewayModel = "openai/gpt-6.1-sol-fast";
 
-export async function getGatewayModel(scope: AccessScope) {
+export async function getGatewayModel(scope: AccessScope): Promise<LanguageModel> {
   assertLiveGatewayAvailable();
+  if (anthropicDirectConfigured()) return anthropicDirectModel();
+  return readGatewayModelId(scope);
+}
+
+export async function getActiveModelLabel(scope: AccessScope): Promise<string> {
+  if (anthropicDirectConfigured()) return anthropicDirectModelLabel;
+  if (!aiGatewayConfigured()) return "No live model configured";
+  return readGatewayModelId(scope);
+}
+
+async function readGatewayModelId(scope: AccessScope) {
   const [shopper] = await db
     .select({ modelId: shoppers.modelId })
     .from(shoppers)
