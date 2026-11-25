@@ -3,6 +3,7 @@ import { z } from "zod";
 import { shopperIdFromContext } from "@/agent/lib/shopper";
 import { formatThb } from "@/lib/catalog/money";
 import { appCheckout } from "@/lib/commerce/app-checkout";
+import { presentOrderListItem, presentOrderStatus } from "@/lib/commerce/order-view";
 
 const create_order = defineTool({
   description:
@@ -53,24 +54,7 @@ const get_order_status = defineTool({
   async execute({ orderId }, ctx) {
     const result = await appCheckout().getOrder(shopperIdFromContext(ctx), orderId);
     if (!result.ok) return result;
-    const order = result.value;
-    return {
-      orderId: order.id,
-      status: order.status,
-      totalThb: formatThb(order.totalThbSatang),
-      deliveryAddress: order.deliveryAddress,
-      paidAt: order.paidAt,
-      createdAt: order.createdAt,
-      items: order.items.map((item) => ({
-        productId: item.productId,
-        sku: item.sku,
-        nameTh: item.nameTh,
-        nameEn: item.nameEn,
-        quantity: item.quantity,
-        unitPriceThb: formatThb(item.unitPriceThbSatang),
-        lineTotalThb: formatThb(item.lineTotalThbSatang),
-      })),
-    };
+    return presentOrderStatus(result.value);
   },
 });
 
@@ -79,15 +63,7 @@ const list_my_orders = defineTool({
   inputSchema: z.strictObject({}),
   async execute(_input, ctx) {
     const rows = await appCheckout().listOrders(shopperIdFromContext(ctx));
-    return {
-      orders: rows.map((order) => ({
-        orderId: order.id,
-        status: order.status,
-        totalThb: formatThb(order.totalThbSatang),
-        createdAt: order.createdAt,
-        paidAt: order.paidAt,
-      })),
-    };
+    return { orders: rows.map(presentOrderListItem) };
   },
 });
 

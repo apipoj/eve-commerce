@@ -5,6 +5,7 @@ import { directLinqChatId } from "@/lib/linq/transport";
 import { readProductOffer } from "@/lib/watches/product-page";
 import { productUrl } from "@/lib/watches/product-url";
 import { createWatch, listWatches, stopWatch, watchLifetimeDays } from "@/lib/watches/store";
+import { toIsoString } from "@/lib/json/plain-json";
 
 const productFields = {
   productName: z
@@ -73,7 +74,13 @@ export default defineDynamic((ctx) => {
       description:
         "List all active price and restock watches, followed by recent history. Use to identify a watch before stopping it.",
       inputSchema: z.strictObject({}),
-      execute: () => listWatches(scope),
+      async execute() {
+        const watches = await listWatches(scope);
+        return watches.map((watch) => ({
+          ...watch,
+          expiresAt: toIsoString(watch.expiresAt),
+        }));
+      },
     }),
     "watches-stop": defineTool({
       availableInSubagents: false,

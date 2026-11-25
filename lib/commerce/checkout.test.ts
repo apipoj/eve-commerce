@@ -8,6 +8,8 @@ import { Pool } from "pg";
 import { products } from "../db/schema/catalog.ts";
 import { cartItems, orderItems, orders } from "../db/schema/commerce.ts";
 import { createCheckout } from "./checkout.ts";
+import { presentOrderListItem, presentOrderStatus } from "./order-view.ts";
+import { assertPlainJson } from "../json/plain-json.ts";
 
 nextEnv.loadEnvConfig(process.cwd());
 const databaseUrl = process.env.DATABASE_URL ?? process.env.DATABASE_URL_UNPOOLED;
@@ -76,6 +78,20 @@ test(
 
       const alreadyPaid = await checkout.getPaymentLink(shopperId, created.value.orderId);
       assert.equal(alreadyPaid.ok, false);
+
+      const listed = await checkout.listOrders(shopperId);
+      const paidRow = listed.find((order) => order.id === created.value.orderId);
+      assert.ok(paidRow);
+      if (!paidRow) throw new Error("paid order missing from list");
+      const listedPayload = presentOrderListItem(paidRow);
+      assert.match(listedPayload.createdAt, /^\d{4}-\d{2}-\d{2}T/);
+      assert.match(String(listedPayload.paidAt), /^\d{4}-\d{2}-\d{2}T/);
+      assert.doesNotThrow(() => assertPlainJson({ orders: listed.map(presentOrderListItem) }));
+
+      const paidStatus = await checkout.getOrder(shopperId, created.value.orderId);
+      assert.equal(paidStatus.ok, true);
+      if (!paidStatus.ok) throw new Error("getOrder after pay failed");
+      assert.doesNotThrow(() => assertPlainJson(presentOrderStatus(paidStatus.value)));
 
       const expiredCheckout = createCheckout(db, {
         now: new Date("2020-01-01T00:00:00.000Z"),

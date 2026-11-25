@@ -4,12 +4,25 @@ import { useEveAgent } from "eve/react";
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { ChatMarkdown } from "@/components/shop/chat-markdown";
 
 function messageText(parts: readonly { type: string; text?: string }[]) {
   return parts
     .flatMap((part) => (part.type === "text" && part.text ? [part.text] : []))
     .join("\n")
     .trim();
+}
+
+function uniqueToolLabels(tools: readonly { type: string; label?: string; name?: string }[]) {
+  const labels: string[] = [];
+  const seen = new Set<string>();
+  for (const part of tools) {
+    const label = part.type === "tool" ? part.label || part.name || "" : "";
+    if (!label || seen.has(label)) continue;
+    seen.add(label);
+    labels.push(label);
+  }
+  return labels;
 }
 
 export function WebChat({ liveTurnsEnabled }: { liveTurnsEnabled: boolean }) {
@@ -54,13 +67,10 @@ export function WebChat({ liveTurnsEnabled }: { liveTurnsEnabled: boolean }) {
               >
                 {tools.length > 0 ? (
                   <p className="type-caption text-muted-foreground">
-                    {tools
-                      .map((part) => (part.type === "tool" ? part.label || part.name : ""))
-                      .filter(Boolean)
-                      .join(" · ")}
+                    {uniqueToolLabels(tools).join(" · ")}
                   </p>
                 ) : null}
-                {text ? <p className="type-body whitespace-pre-wrap">{text}</p> : null}
+                {text ? <ChatMarkdown text={text} /> : null}
               </div>
             );
           })

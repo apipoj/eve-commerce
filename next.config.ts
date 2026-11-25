@@ -3,7 +3,7 @@ import { withEve } from "eve/next";
 
 const nextConfig: NextConfig = {
   agentRules: false,
-  devIndicators: { position: "bottom-right" },
+  devIndicators: false,
 };
 
 export default withEve(nextConfig);

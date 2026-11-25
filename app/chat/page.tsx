@@ -24,7 +24,6 @@ export default async function ChatPage() {
           {anthropicDirectConfigured() ? (
             <>
               Live turns use direct Claude Sonnet 5.5 via <code>ANTHROPIC_API_KEY</code>.
-              The fallback is <code>AI_GATEWAY_API_KEY</code> / Vercel AI Gateway OIDC.
             </>
           ) : (
             <>
