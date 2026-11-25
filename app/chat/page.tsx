@@ -12,33 +12,28 @@ export default async function ChatPage() {
   const liveTurnsEnabled = liveGatewayConfigured();
 
   return (
-    <section className="mx-auto max-w-5xl px-4 py-10 sm:px-6 lg:py-16">
-      <div className="mb-10 flex flex-col gap-8 border-b border-rule pb-8 lg:flex-row lg:items-end lg:justify-between">
-        <div className="max-w-2xl">
-          <p className="label-mono mb-4 text-hivis">DESK · WEB CHAT · TH</p>
-          <h1 className="font-display text-[clamp(2.25rem,5vw,4.5rem)] leading-[0.92] font-bold text-ink">
-            แชทเว็บ
-            <span className="mt-1 block font-medium text-graphite italic">
-              ถามแค็ตตาล็อก<span className="text-hivis not-italic">.</span>
-            </span>
+    <section className="mx-auto flex min-h-[calc(100dvh-var(--shop-chrome-height))] w-full max-w-5xl flex-col px-4 pt-4 pb-4 sm:px-6">
+      <div className="mb-3 flex shrink-0 items-end justify-between gap-4 border-b border-rule pb-3">
+        <div>
+          <p className="label-mono mb-1 text-hivis">DESK · WEB CHAT · TH</p>
+          <h1 className="font-display text-[clamp(1.75rem,3.5vw,2.5rem)] leading-tight font-bold text-ink">
+            แชทเว็บ{" "}
+            <span className="font-medium text-graphite italic">ถามแค็ตตาล็อก</span>
+            <span className="text-hivis">.</span>
           </h1>
-          <p className="mt-6 max-w-xl text-base leading-relaxed text-graphite">
-            ช่องทางหลักของร้าน ใช้บัญชีผู้เยี่ยมชมร่วมกับตะกร้าและออเดอร์บนหน้าร้าน
-            พิมพ์ภาษาไทยหรืออังกฤษได้
-          </p>
         </div>
-        <p className="label-mono text-graphite">READ / WRITE · DEMO PAY ONLY</p>
+        <p className="label-mono hidden shrink-0 text-graphite sm:block">READ / WRITE · DEMO PAY ONLY</p>
       </div>
 
       {liveTurnsEnabled ? (
-        <p className="label-mono mb-6 border-b border-rule pb-3 text-graphite">
+        <p className="label-mono mb-3 shrink-0 text-graphite">
           {anthropicDirectConfigured()
             ? "แชทนี้ใช้ Claude Sonnet 5.5 โดยตรง"
             : "Live turns use Vercel AI Gateway. Set ANTHROPIC_API_KEY to use direct Claude Sonnet 5.5."}
         </p>
       ) : (
-        <div className="mb-6 border border-rule bg-chalk px-5 py-4">
-          <p className="label-mono mb-2 text-hivis">MODEL NOT CONFIGURED</p>
+        <div className="mb-3 shrink-0 border border-rule bg-chalk px-4 py-3">
+          <p className="label-mono mb-1 text-hivis">MODEL NOT CONFIGURED</p>
           <p className="text-sm leading-relaxed text-ink">
             แชทเปลือกพร้อมแล้ว แต่ยังเริ่มบทสนทนาจริงไม่ได้ จนกว่าจะตั้ง
             ANTHROPIC_API_KEY สำหรับ Claude Sonnet 5.5 หรือ AI_GATEWAY_API_KEY / Vercel AI Gateway OIDC
@@ -46,7 +41,7 @@ export default async function ChatPage() {
         </div>
       )}
 
-      <WebChat liveTurnsEnabled={liveTurnsEnabled} />
+      <WebChat className="min-h-0 flex-1" liveTurnsEnabled={liveTurnsEnabled} />
     </section>
   );
 }

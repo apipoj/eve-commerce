@@ -1,5 +1,6 @@
 import { formatThb } from "../catalog/money.ts";
 import { toIsoString } from "../json/plain-json.ts";
+import { formatShopDateTime, SHOP_TIME_ZONE } from "./shop-time.ts";
 import type { OrderStatus } from "../db/schema/commerce.ts";
 
 export type OrderViewRow = {
@@ -26,7 +27,10 @@ export function presentOrderListItem(order: OrderViewRow) {
     status: order.status,
     totalThb: formatThb(order.totalThbSatang),
     createdAt: toIsoString(order.createdAt),
+    createdAtLocal: formatShopDateTime(order.createdAt),
     paidAt: toIsoString(order.paidAt),
+    paidAtLocal: formatShopDateTime(order.paidAt),
+    timeZone: SHOP_TIME_ZONE,
   };
 }
 
@@ -38,8 +42,11 @@ export function presentOrderStatus(
     status: order.status,
     totalThb: formatThb(order.totalThbSatang),
     deliveryAddress: order.deliveryAddress,
-    paidAt: toIsoString(order.paidAt),
     createdAt: toIsoString(order.createdAt),
+    createdAtLocal: formatShopDateTime(order.createdAt),
+    paidAt: toIsoString(order.paidAt),
+    paidAtLocal: formatShopDateTime(order.paidAt),
+    timeZone: SHOP_TIME_ZONE,
     items: order.items.map((item) => ({
       productId: item.productId,
       sku: item.sku,

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { buttonVariants } from "@/components/ui/button";
 import { AddToCartButton } from "@/components/shop/add-to-cart-button";
-import { ProductPlate } from "@/components/shop/product-plate";
+import { ProductMedia } from "@/components/shop/product-media";
 import { cn } from "@/lib/class-names";
 import { formatThb } from "@/lib/catalog/money";
 import { asCatalogCategory, categoryCopy } from "@/lib/catalog/category-copy";
@@ -48,11 +48,14 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
         <div className="grid items-start gap-10 lg:grid-cols-12 lg:gap-14">
           <div className="lg:col-span-7">
             <div className="relative aspect-square overflow-hidden border border-rule bg-paper">
-              <ProductPlate
+              <ProductMedia
                 align="center"
+                alt={product.nameTh}
                 category={category}
                 className="h-full w-full"
                 label={product.sku}
+                productId={product.id}
+                sizes="(min-width: 1024px) 50vw, 100vw"
                 title={product.nameTh}
               />
             </div>

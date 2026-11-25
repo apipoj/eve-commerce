@@ -26,7 +26,13 @@ function uniqueToolLabels(tools: readonly { type: string; label?: string; name?:
   return labels;
 }
 
-export function WebChat({ liveTurnsEnabled }: { liveTurnsEnabled: boolean }) {
+export function WebChat({
+  className,
+  liveTurnsEnabled,
+}: {
+  className?: string;
+  liveTurnsEnabled: boolean;
+}) {
   const { error, messages, send, status } = useEveAgent({ prewarm: false });
   const [draft, setDraft] = useState("");
   const [pending, setPending] = useState(false);
@@ -46,7 +52,12 @@ export function WebChat({ liveTurnsEnabled }: { liveTurnsEnabled: boolean }) {
   }
 
   return (
-    <div className="flex min-h-[28rem] flex-col overflow-hidden border border-rule bg-chalk">
+    <div
+      className={cn(
+        "flex min-h-0 flex-1 flex-col overflow-hidden border border-rule bg-chalk",
+        className,
+      )}
+    >
       <div className="flex flex-1 flex-col gap-4 overflow-y-auto p-4 sm:p-6">
         {messages.length === 0 ? (
           <p className="text-graphite">ทักมาเป็นภาษาไทยหรืออังกฤษได้ / Say hello in Thai or English.</p>

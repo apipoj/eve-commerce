@@ -37,8 +37,14 @@ test("list-my-orders and get-order-status payloads use ISO date strings", () => 
 
   assert.equal(listed.createdAt, "2026-11-25T08:00:00.000Z");
   assert.equal(listed.paidAt, "2026-11-25T09:00:00.000Z");
+  assert.equal(listed.createdAtLocal, "25 Nov 2026, 15:00 (Asia/Bangkok)");
+  assert.equal(listed.paidAtLocal, "25 Nov 2026, 16:00 (Asia/Bangkok)");
+  assert.equal(listed.timeZone, "Asia/Bangkok");
   assert.equal(status.createdAt, "2026-11-25T08:00:00.000Z");
   assert.equal(status.paidAt, "2026-11-25T09:00:00.000Z");
+  assert.equal(status.createdAtLocal, "25 Nov 2026, 15:00 (Asia/Bangkok)");
+  assert.equal(status.paidAtLocal, "25 Nov 2026, 16:00 (Asia/Bangkok)");
+  assert.equal(status.timeZone, "Asia/Bangkok");
   assert.equal(listed.totalThb, status.totalThb);
 
   assert.doesNotThrow(() => assertPlainJson(listed));
@@ -48,5 +54,6 @@ test("list-my-orders and get-order-status payloads use ISO date strings", () => 
 
   const unpaid = presentOrderListItem({ ...order, status: "new", paidAt: null });
   assert.equal(unpaid.paidAt, null);
+  assert.equal(unpaid.paidAtLocal, null);
   assert.doesNotThrow(() => assertPlainJson(unpaid));
 });

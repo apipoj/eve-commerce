@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ProductThumb } from "@/components/shop/product-media";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { getOrSetGuestId } from "@/lib/auth/guest";
@@ -65,8 +66,9 @@ export default async function CartPage({
               </div>
               <ul className="divide-y divide-ink/10">
                 {cart.items.map((item, index) => (
-                  <li className="grid items-center gap-4 px-6 py-5 hover:bg-paper md:grid-cols-[3rem_1fr_auto]" key={item.productId}>
+                  <li className="grid items-center gap-4 px-6 py-5 hover:bg-paper md:grid-cols-[3rem_4.5rem_1fr_auto]" key={item.productId}>
                     <div className="label-mono hidden text-graphite md:block">{String(index + 1).padStart(2, "0")}</div>
+                    <ProductThumb alt={item.nameTh} className="hidden md:block" productId={item.productId} />
                     <div className="min-w-0">
                       <Link className="font-display text-lg font-semibold text-ink transition-colors hover:text-hivis" href={`/shop/${item.productId}`}>
                         {item.nameTh}

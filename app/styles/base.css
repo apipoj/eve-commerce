@@ -9,6 +9,7 @@
 }
 
 .storefront {
+  --shop-chrome-height: 14.75rem;
   min-height: 100vh;
   color: var(--ink);
   background-color: var(--paper);
@@ -52,4 +53,10 @@
 .dot-grid-paper {
   background-image: radial-gradient(color-mix(in srgb, var(--paper) 60%, transparent) 1px, transparent 1px);
   background-size: 24px 24px;
+}
+
+@media (min-width: 768px) {
+  .storefront {
+    --shop-chrome-height: 11.5rem;
+  }
 }

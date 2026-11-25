@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { buttonVariants } from "@/components/ui/button";
-import { ProductPlate } from "@/components/shop/product-plate";
+import { ProductMedia } from "@/components/shop/product-media";
 import { formatThb } from "@/lib/catalog/money";
 import {
   asCatalogCategory,
@@ -65,13 +65,15 @@ export default async function ShopPage({
               <div className="grid items-start gap-8 lg:grid-cols-12 lg:gap-12">
                 <div className="lg:col-span-7">
                   <p className="label-mono mb-6 text-hivis">สินค้าตัวอย่าง · GENERAL GOODS · TH</p>
-                  <h1 className="font-display text-[clamp(2.5rem,6.4vw,5.5rem)] leading-[0.86] font-bold tracking-tight text-ink">
-                    ของใช้ทั่วไป
-                    <br />
-                    <span className="font-medium text-graphite italic">in Thai and English,</span>
-                    <br />
-                    <span className="underline-hivis pb-1">เลือกได้จากแชท</span>
-                    <span className="text-hivis">.</span>
+                  <h1 className="font-display text-[clamp(2.5rem,6.4vw,5.5rem)] font-bold tracking-tight text-ink">
+                    <span className="block leading-[0.95]">ของใช้ทั่วไป</span>
+                    <span className="mt-[0.18em] block font-medium leading-[1.2] text-[clamp(1.625rem,4.8vw,3.9rem)] text-graphite italic">
+                      in Thai and English,
+                    </span>
+                    <span className="mt-[0.16em] block leading-[1.15]">
+                      <span className="underline-hivis pb-1">เลือกได้จากแชท</span>
+                      <span className="text-hivis">.</span>
+                    </span>
                   </h1>
                   <p className="mt-6 max-w-xl text-base leading-relaxed text-graphite md:text-lg">
                     แค็ตตาล็อกตัวอย่าง ราคาเป็นบาท ไม่มีแบรนด์จริง และยังไม่รับชำระเงินจริง
@@ -225,7 +227,12 @@ export default async function ShopPage({
                 <li key={product.id}>
                   <Link className="group flex h-full flex-col bg-chalk transition-colors hover:bg-paper" href={`/shop/${product.id}`}>
                     <div className="relative border-b border-rule-light">
-                      <ProductPlate category={asCatalogCategory(product.category)} />
+                      <ProductMedia
+                        alt={product.nameTh}
+                        category={asCatalogCategory(product.category)}
+                        productId={product.id}
+                        sizes="(min-width: 1024px) 25vw, 50vw"
+                      />
                       <span className="label-mono absolute top-3 left-3 bg-ink px-2 py-1 text-paper">
                         {categoryCopy[asCatalogCategory(product.category)].code} · {String(index + 1).padStart(2, "0")}
                       </span>
