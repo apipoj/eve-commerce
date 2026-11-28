@@ -6,16 +6,19 @@ import { sendMessageOutputSchema } from "@/lib/messaging/message-delivery";
 export const agentEvalTags = ["agent", "behavior"] as const;
 
 export async function requireDeliveredText(t: EveEvalContext, turn: EveEvalTurn) {
-  const delivery = turn.requireToolCall("send_message", {
-    status: "completed",
-  });
-  const parsed = sendMessageOutputSchema.safeParse(delivery.input);
-  const text = parsed.success && parsed.data.kind === "message" ? parsed.data.text : undefined;
+  // Local/eve turns use assistant replies; Linq still delivers via the tool.
+  // A failed or malformed delivery must not be masked by a fallback reply.
+  let text: string | undefined = turn.reply;
+  if (turn.toolCalls.some((call) => call.name === "send_message")) {
+    const delivery = turn.requireToolCall("send_message", { status: "completed" });
+    const parsed = sendMessageOutputSchema.safeParse(delivery.input);
+    text = parsed.success && parsed.data.kind === "message" ? parsed.data.text : undefined;
+  }
   const parsedText = z.string().trim().min(1).safeParse(text);
 
   await t.require(parsedText.success, equals(true));
   if (!parsedText.success) {
-    throw new Error("send_message did not deliver non-empty text.");
+    throw new Error("The turn did not deliver non-empty reply or send_message text.");
   }
   return parsedText.data;
 }

@@ -42,7 +42,10 @@ export const catalog_search = defineTool({
     const products = await searchProducts({ query, category, limit });
     return {
       count: products.length,
-      products: products.map(present),
+      products: products.map((product) => {
+        const { descriptionTh, descriptionEn, ...summary } = present(product);
+        return summary;
+      }),
     };
   },
 });

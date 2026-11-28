@@ -8,10 +8,7 @@ import { getInstallationSecrets } from "@/lib/auth/installation-secrets";
 import { contactCardUrl } from "@/lib/messaging/contact-card";
 import { getAgentName } from "@/lib/shoppers/agent-name";
 import { env } from "@/lib/environment/env";
-import {
-  addReactionToMessageOutputSchema,
-  reactToMessageOutputSchema,
-} from "@/lib/messaging/reaction";
+import { reactToMessageOutputSchema } from "@/lib/messaging/reaction";
 import {
   sendMessageOutputSchema,
   sendMessageToolInputSchema,
@@ -134,14 +131,15 @@ function defineShareContact() {
 }
 
 export default defineDynamic((context) => {
-  const isLinq = context.channel.kind === "channel:linq";
+  // Web Chat renders assistant text and first-party tool cards. Native
+  // delivery tools are consumed only by the Linq channel's event handler.
+  if (context.channel.kind !== "channel:linq") return null;
   const send_message = defineSendMessage();
 
   const react_to_message = defineTool({
-    description: isLinq
-      ? "Add or remove a native iMessage Tapback on the user's current message. Use this instead of send_message when a reaction fully communicates a lightweight acknowledgement and words would add nothing. Supports thumbs_up, thumbs_down, heart, laugh, exclamation (emphasis), and question."
-      : "Acknowledge the user's current message with one compact reaction displayed in the conversation. Use this instead of send_message when the reaction fully communicates the response and words would add nothing. Supports thumbs_up, thumbs_down, heart, laugh, exclamation (emphasis), and question.",
-    inputSchema: isLinq ? reactToMessageOutputSchema : addReactionToMessageOutputSchema,
+    description:
+      "Add or remove a native iMessage Tapback on the user's current message. Use this instead of send_message when a reaction fully communicates a lightweight acknowledgement and words would add nothing. Supports thumbs_up, thumbs_down, heart, laugh, exclamation (emphasis), and question.",
+    inputSchema: reactToMessageOutputSchema,
     execute(reaction) {
       return reaction;
     },
