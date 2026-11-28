@@ -24,18 +24,17 @@ async function main() {
   const unreachable = "http://127.0.0.1:9";
   const env: NodeJS.ProcessEnv = {
     ...process.env,
-    AGENTCARD_CLIENT_ID: "unused-by-evals",
-    AGENTCARD_CLIENT_SECRET: "unused-by-evals",
+    // Disable the deferred integration even when the shell has credentials.
+    AGENTCARD_CLIENT_ID: "",
+    AGENTCARD_CLIENT_SECRET: "",
     BETTER_AUTH_URL: unreachable,
     DATABASE_URL: localDatabaseUrl,
     DATABASE_URL_UNPOOLED: localDatabaseUrl,
-    KERNEL_API_KEY: "unused-by-evals",
-    KERNEL_BASE_URL: unreachable,
     NODE_ENV: "development",
     EVE_ABLATION: "1",
     EVE_INSTRUCTIONS_VARIANT: variant,
   };
-  // Prevent auto-selected cloud file-memory backends in an inherited Vercel shell.
+  // Keep local evals independent of inherited Vercel deployment identity.
   delete (env as NodeJS.ProcessEnv).VERCEL;
   delete (env as NodeJS.ProcessEnv).VERCEL_ENV;
   process.env.DATABASE_URL = localDatabaseUrl;

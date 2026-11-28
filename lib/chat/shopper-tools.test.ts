@@ -176,3 +176,33 @@ test("legacy message checks require native routing only for Linq and preserve re
     assert.equal(checked, true);
   }
 });
+
+test("background reply hook keeps task routing for tools and ignores synchronous or non-tool calls", () => {
+  type Event = { data: { callId: string; taskId?: string } };
+  type View = Record<string, { kind: string; name: string }>;
+  const { startedBackgroundTaskId } = loadModule<{
+    startedBackgroundTaskId: (event: Event, view: View) => string | undefined;
+  }>("../../agent/lib/background-task.ts", {
+    "eve/events": { call: (view: View, id: string) => view[id] },
+  });
+  const registered: { taskId: string; auth: unknown }[] = [];
+  const hook = loadModule<{ default: { events: {
+    "call.started": (event: Event, context: { view: View; session: { auth: unknown } }) => void;
+  } } }>("../../agent/hooks/background-reply-target.ts", {
+    "eve/hooks": { defineHook: (definition: unknown) => definition },
+    "@/agent/lib/background-task": { startedBackgroundTaskId },
+    "@/agent/lib/reply-targets": {
+      registerBackgroundReplyTarget: (taskId: string, auth: unknown) => registered.push({ taskId, auth }),
+    },
+  }).default;
+  const auth = { current: { principalId: "shopper" } };
+  const context = { session: { auth }, view: {
+    question: { kind: "tool", name: "ask_question" },
+    control: { kind: "control", name: "eve__task_wait" },
+  } };
+  hook.events["call.started"]({ data: { callId: "question", taskId: "task_question" } }, context);
+  hook.events["call.started"]({ data: { callId: "question" } }, context);
+  hook.events["call.started"]({ data: { callId: "control", taskId: "task_control" } }, context);
+  hook.events["call.started"]({ data: { callId: "missing", taskId: "task_missing" } }, context);
+  assert.deepEqual(registered, [{ taskId: "task_question", auth }]);
+});

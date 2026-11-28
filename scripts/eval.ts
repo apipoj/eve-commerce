@@ -3,8 +3,8 @@
 //   pnpm eval                 # every case
 //   pnpm eval --tag shopping  # one family
 //
-// Shopping is stubbed and the browser service is pinned to an unreachable
-// address, so evals never reach a real store or cloud browser. Model calls
+// Catalog shopping is stubbed and the deferred Agentcard integration is
+// disabled, so evals never reach a real store. Model calls
 // need ANTHROPIC_API_KEY or AI_GATEWAY_API_KEY / Vercel AI Gateway OIDC.
 // Cases that call t.judge() still need Gateway for the typesafe-ai/jev judge.
 import { spawnSync } from "node:child_process";
@@ -14,15 +14,13 @@ const unreachable = "http://127.0.0.1:9";
 
 const env = {
   ...process.env,
-  // Placeholders enable the Agentcard tool so evals can stub it; a call
-  // without a stub fails instead of reaching a real store.
-  AGENTCARD_CLIENT_ID: "unused-by-evals",
-  AGENTCARD_CLIENT_SECRET: "unused-by-evals",
+  // Override inherited credentials so reduced instructions cannot shop outside
+  // the catalog. Empty values disable the optional integration.
+  AGENTCARD_CLIENT_ID: "",
+  AGENTCARD_CLIENT_SECRET: "",
   BETTER_AUTH_URL: unreachable,
   DATABASE_URL: localDatabaseUrl,
   DATABASE_URL_UNPOOLED: localDatabaseUrl,
-  KERNEL_API_KEY: "unused-by-evals",
-  KERNEL_BASE_URL: unreachable,
   NODE_ENV: "development" as const,
 };
 
@@ -33,7 +31,7 @@ function run(command: string, args: string[]) {
 
 run("docker", ["compose", "up", "--detach", "--wait"]);
 run("pnpm", ["db:migrate"]);
-// Cases run one at a time so memory cases cannot leak into each other.
+// Cases run one at a time because Personal Info uses the fixed local shopper.
 run("pnpm", [
   "exec",
   "eve",

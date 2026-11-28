@@ -1,5 +1,11 @@
 # Web Chat shopper cost levers
 
+Historical inventory and estimates before the template trim. The subsequent
+[tool audit](trim-tools.md) records removed web/browser, watch, profile, and
+workstream registrations, retained Agentcard/Personal Info integrations, and
+current validation. The tables below remain the original baseline; they do not
+describe the current tool list or establish measured post-trim savings.
+
 Scope: `skills-evals`, after the supplied Sonnet 5.5 baseline of 24 runs.
 Binding decisions: PLAN section 3 and Opus items 7 to 8; the explicit task authorizes
 Linq-only messaging tool exposure. No live evals were run for this change.

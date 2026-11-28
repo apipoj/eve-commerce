@@ -1,6 +1,7 @@
 # Instruction ablation
 
-This harness changes instructions only. It does not implement the later cost levers.
+This harness compares instruction variants against the current catalog tool surface.
+See [the tool audit](../../docs/trim-tools.md) for removed template registrations.
 The existing `pnpm eval` runs the `agent` directory and already excludes this suite.
 `pnpm exec eve eval --list` discovers all twelve ablation cases without database or model calls.
 
@@ -28,17 +29,19 @@ stays at one. The shared eval config also defaults to one. Do not run two wrappe
 against this single-shopper database simultaneously.
 
 Every attempt creates a new session after resetting the fixed `local:developer`
-shopper's cart, orders, profile fields, workstreams, model override, and agent name.
+shopper's cart, orders, Personal Info fields, model override, and agent name.
 Reserved stock is restored before the orders are deleted in the same transaction.
 The reset refuses any database endpoint except `127.0.0.1:54329`.
-Eve 1.2's local profile memory is in process; `EVE_ABLATION=1` partitions it by session
-to give each attempt empty memory while retaining memory across that case's turns.
-This flag has no effect on profile scope in production. Other shoppers are not reset.
+General profile file-memory and workstreams are no longer registered. Personal
+Info uses the SQL reset above; no per-session file-memory partition is needed.
+`EVE_ABLATION=1` still guards reduced instruction variants. Other shoppers and
+retained workstream rows are not reset.
 
-All sessions unconditionally stub `web_fetch`, `run_browser`, and `agentcard-buy`
-to throw. `web_search` can be provider-native when the Exa key is absent, so it
-is not stubbed. Calling any of these four tools fails a forbidden-tool gate; the
-gate does not prevent a provider-native search from executing.
+Sessions install only each case's first-party tool stubs. Removed `web_fetch`,
+`run_browser`, and `web_search` names stay in the forbidden-tool list, alongside
+`agentcard-buy`; unknown-tool stubs would fail session creation. The wrapper
+disables the retained optional Agentcard integration with empty credential
+overrides, so even reduced instructions cannot execute it.
 Three cases are golden: fixed towel search, fixed paid order list/status, and an
 always-failing create-order tool. The other nine use real local commerce tools.
 Golden means tool-stubbed, not a predetermined model response. The golden towel

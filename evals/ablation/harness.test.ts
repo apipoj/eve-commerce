@@ -9,34 +9,12 @@ import { assertLocalDatabase } from "./local-state.ts";
 import { deliveredText, thaiScriptRatio, toolErrors, trajectoryScore } from "./grading.ts";
 import { blindPairs, unblind } from "./judge.ts";
 import { buildReport, compareReports, newestRun, writeReport, type AblationReport } from "../../scripts/eval-ablation-report.ts";
-import { resolveProfileMemoryScope } from "../../agent/lib/profile-memory.ts";
 
 test("reset guard rejects every non-pinned database without exposing credentials", () => {
   for (const url of [undefined, "invalid", "postgres://127.0.0.1/db", "postgres://localhost:54329/db", "postgres://127.0.0.1:5432/db", "postgres://example.com:54329/db", "https://127.0.0.1:54329/db", "postgres://127.0.0.1.evil:54329/db", "postgres://127.0.0.1:54329/db?host=example.com", "postgres://127.0.0.1:54329/db?port=5432"]) {
     assert.throws(() => assertLocalDatabase(url), /127\.0\.0\.1:54329/u);
   }
   assert.equal(assertLocalDatabase("postgres://127.0.0.1:54329/local"), "postgres://127.0.0.1:54329/local");
-});
-
-test("ablation starts empty profile partitions per session and cannot change production scope", (t) => {
-  // Next declares NODE_ENV readonly, but these isolated tests must exercise
-  // all branches and restore the original process environment afterward.
-  const testEnv: Record<string, string | undefined> = process.env;
-  const original = { flag: testEnv.EVE_ABLATION, nodeEnv: testEnv.NODE_ENV };
-  t.after(() => {
-    if (original.flag === undefined) delete testEnv.EVE_ABLATION; else testEnv.EVE_ABLATION = original.flag;
-    if (original.nodeEnv === undefined) delete testEnv.NODE_ENV; else testEnv.NODE_ENV = original.nodeEnv;
-  });
-  const context = (id: string) => ({ session: { id, auth: { current: { principalType: "user", attributes: { workspaceId: "local-workspace" } } } } }) as unknown as Parameters<typeof resolveProfileMemoryScope>[0];
-  testEnv.EVE_ABLATION = "1";
-  testEnv.NODE_ENV = "test";
-  assert.notEqual(resolveProfileMemoryScope(context("a")), resolveProfileMemoryScope(context("b")));
-  assert.equal(resolveProfileMemoryScope(context("a")), resolveProfileMemoryScope(context("a")));
-  testEnv.NODE_ENV = "production";
-  assert.equal(resolveProfileMemoryScope(context("a")), "local-workspace");
-  testEnv.NODE_ENV = "test";
-  delete testEnv.EVE_ABLATION;
-  assert.equal(resolveProfileMemoryScope(context("a")), "local-workspace");
 });
 
 test("trajectory is ordered, tolerates extra tools, and never counts a reordered chain as a pass", () => {

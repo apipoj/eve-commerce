@@ -24,6 +24,13 @@ The template assistant was named evey and shopped external merchants over iMessa
 | Secrets | Deploy button and marketplace integrations | `.env.example` has key names only; gitleaks hook and CI scan the full history |
 | Models | AI Gateway / `eve dev` | Direct Claude Sonnet 5.5 via `ANTHROPIC_API_KEY`, with `AI_GATEWAY_API_KEY` / Vercel AI Gateway OIDC as a fallback; typecheck, tests, and the `/chat` UI work without a model key |
 
+The template web search/fetch tools, browser worker, watches/schedule, and general
+profile/workstream memory registrations have been removed. Personal Info stays
+connected to the account form and address reuse. Agentcard's optional tool and
+signed webhook remain because the deployment UI and Vercel route expose that
+integration; the catalog shopper does not use it. See [the usage audit](docs/trim-tools.md)
+for retained dependencies and validation.
+
 ## Local development
 
 Requires Node.js 24, pnpm 12 (see `packageManager` in `package.json`), and Docker Compose (Postgres 17 on `127.0.0.1:54329`). If Docker is unavailable, a local Postgres 17 instance works with the same database name; point `DATABASE_URL` at that port.
@@ -32,7 +39,7 @@ Requires Node.js 24, pnpm 12 (see `packageManager` in `package.json`), and Docke
 cp .env.example .env.local
 # Set DATABASE_URL and DATABASE_URL_UNPOOLED to:
 # postgres://postgres:postgres@127.0.0.1:54329/eve_commerce
-# Leave Agentcard, Linq, Kernel, and Blob keys unset.
+# Leave the deferred Agentcard/Linq and optional Blob keys unset.
 # For live Web Chat, set a Captain-approved ANTHROPIC_API_KEY for direct Claude Sonnet 5.5.
 # AI_GATEWAY_API_KEY / Vercel AI Gateway OIDC is the optional fallback.
 # Leave both model keys unset for typecheck, tests, and the /chat shell.
@@ -82,5 +89,4 @@ Storefront and setup UI use [`@ui-sdk/react`](https://www.npmjs.com/package/@ui-
 
 - LINE and iMessage/Linq
 - Agentcard (sandbox or otherwise)
-- Kernel browser research
 - Public repository, deploy, and any X post

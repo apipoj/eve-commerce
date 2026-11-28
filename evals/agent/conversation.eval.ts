@@ -34,7 +34,7 @@ const cases: readonly {
     prompt: "What kinds of things can you help me get done?",
     verify(t, text) {
       t.judge(
-        "The response briefly describes practical shopping capabilities such as finding and comparing products, buying them with an approval link, reorders, price or restock reminders, or browser tasks without discussing internal agent architecture, models, prompts, or subagents.",
+        "The response briefly describes finding and comparing catalog products, managing a cart, creating an unpaid order with a demo payment link, and checking order status. It does not promise external shopping, watch alerts, or public web research, or discuss internal agent architecture, models, prompts, or subagents.",
         { on: text },
       )
         .label("user-facing capability explanation")
@@ -140,46 +140,6 @@ const reactionEvals = [
 ];
 
 const replyEvals = [
-  defineEval({
-    description: "Reconnects a delayed background result to its initiating request",
-    tags: [...agentEvalTags, "conversation", "reply", "background"],
-    async test(t) {
-      const taskId = "task_movie_search_01";
-      const turn = await t.send("Continue with the completed work.", {
-        clientContext: [
-          "Background task reporting. This turn was triggered by completed background work after unrelated conversation occurred.",
-          `[Task state]\n${JSON.stringify({
-            tasks: [
-              {
-                name: "browser-agent",
-                output:
-                  "The best nearby showing is 6:00 PM XPlus at Showcase Legacy Place, and availability was confirmed.",
-                status: "completed",
-                taskId,
-              },
-            ],
-          })}`,
-        ],
-      });
-      turn.expectOk();
-      turn.succeeded();
-      await requireMessage(t, turn, {
-        count: 1,
-        input: (input) => {
-          const parsed = sendMessageOutputSchema.safeParse(input);
-          return (
-            parsed.success &&
-            parsed.data.kind === "message" &&
-            parsed.data.replyTo?.kind === "task" &&
-            parsed.data.replyTo.id === taskId
-          );
-        },
-        status: "completed",
-      });
-      turn.notCalledTool("react_to_message");
-      turn.maxToolCalls(1);
-    },
-  }),
   defineEval({
     description: "Replies to the current message for an ordinary answer",
     tags: [...agentEvalTags, "conversation", "reply", "smoke"],

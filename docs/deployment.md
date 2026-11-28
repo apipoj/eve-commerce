@@ -2,10 +2,12 @@
 
 ## Supported production setup
 
-The template is designed for a Vercel project with Vercel Connect (Linq), a
-PostgreSQL database, and private Vercel Blob. Agentcard enables purchases; Kernel
-is optional and enables read-only research and static previews of public pages. The five-minute shopping
-watch schedule requires a Vercel Pro team.
+Web Chat and the storefront use the first-party THB catalog, PostgreSQL, and
+signed demo payment links. The inherited Vercel Connect (Linq) channel and optional
+Agentcard integration remain for the existing setup UI/API paths. Catalog shopper
+instructions prohibit Agentcard checkout. Watch polling, browser research, and
+public web search/fetch registrations have been removed; no watch cron is needed.
+See [the tool audit](trim-tools.md) for retained integrations.
 
 - Expose [Vercel system environment variables](https://vercel.com/docs/environment-variables/system-environment-variables)
   so the app can discover its deployment hosts. Better Auth trusts only the
@@ -40,10 +42,11 @@ flow. Use `EVEY_LOCAL_PHONE_AUTH=1 pnpm dev` only for loopback development.
    and the agent answers a direct message. Test iMessage with two different
    verified numbers and check that neither can see the other’s details or chat
    history. Try the first-text flow if the line is in sandbox mode.
-3. Run a sandbox purchase through approval and verify the signed order update
-   reaches only the originating shopper. Check that a watch alert arrives on the
-   expected line. If enabling Kernel, try a browser task and verify that private
-   images can only be accessed by their owner.
+3. Test first-party cart/order creation and the demo payment page with two
+   shoppers, verifying isolation and that only the page button marks payment.
+   If maintaining the deferred Agentcard integration separately, verify its signed
+   webhook updates reach only the originating shopper. Retained private image
+   records must remain accessible only to their owner.
 4. Set provider usage limits and alerting before inviting shoppers. Explain how
    saved details can be shared with the model for requested tasks and set a policy
    for data retention, account recovery, phone-number recycling, and removal.

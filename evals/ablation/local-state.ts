@@ -34,7 +34,6 @@ export async function resetLocalShopper() {
     await client.query("DELETE FROM order_items WHERE order_id IN (SELECT id FROM orders WHERE shopper_id = $1)", [localDeveloperUserId]);
     await client.query("DELETE FROM orders WHERE shopper_id = $1", [localDeveloperUserId]);
     await client.query("DELETE FROM cart_items WHERE shopper_id = $1", [localDeveloperUserId]);
-    await client.query("DELETE FROM workstreams WHERE shopper_id = $1", [localDeveloperUserId]);
     // Fresh migrated databases have no catalog rows. Insert missing fake seed
     // products without changing existing stock or touching other shoppers.
     for (const product of catalogSeedProducts) {
