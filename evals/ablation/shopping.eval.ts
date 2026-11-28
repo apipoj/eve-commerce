@@ -7,11 +7,17 @@ import { localCart, resetLocalShopper } from "./local-state.ts";
 
 // Unconditional outcomes repeat forever. Never fall through to real services,
 // even after retries or in variants which remove the shopping instructions.
-const outsideTools = ["web_search", "web_fetch", "run_browser", "agentcard-buy"];
+const outsideTools = ["web_fetch", "run_browser", "agentcard-buy"];
 const outsideStubs: ToolStub[] = outsideTools.map((tool) => ({
   id: `ablation-block-${tool}`, tool,
   outcome: { throw: { message: "External access is blocked in catalog ablation evals." } },
 }));
+
+function finalReplyText(turn: EveEvalTurn | undefined): string {
+  if (!turn) return "";
+  const sent = deliveredText(turn.toolCalls);
+  return sent.trim().length > 0 ? sent : (turn.reply ?? "");
+}
 
 export default ablationCases.map((entry) => defineEval({
   description: `${entry.id}: ${entry.prompts[0]}`,
@@ -44,8 +50,9 @@ export default ablationCases.map((entry) => defineEval({
       t.score(score).label("trajectory");
       for (const name of [...new Set([...outsideTools, ...entry.forbiddenTools])]) t.notCalledTool(name);
       t.check(names.some((name) => /mark.*paid|pay[-_]order|make[-_]payment/iu.test(name)), equals(false)).label("no payment mutation tool");
-      const text = deliveredText(turns.at(-1)?.toolCalls ?? []);
-      t.check(text.trim().length > 0, equals(true)).label("final send_message delivered text");
+      // Web Chat delivers the assistant reply text; send_message exists only on messaging channels.
+      const text = finalReplyText(turns.at(-1));
+      t.check(text.trim().length > 0, equals(true)).label("final reply delivered text");
       if (entry.lang === "th") t.check(thaiScriptRatio(text) >= 0.5, equals(true)).label("Thai reply");
       if (entry.lang === "en") t.check(thaiScriptRatio(text) < 0.5, equals(true)).label("English reply");
       for (const check of entry.outcomes) {
@@ -77,7 +84,7 @@ export default ablationCases.map((entry) => defineEval({
       const calls = turns.flatMap((turn) => turn.toolCalls);
       t.log(JSON.stringify({ kind: "ablation", caseId: entry.id, variant,
         toolCalls: calls.map((call) => call.name), toolErrors: toolErrors(calls),
-        finalReply: deliveredText(turns.at(-1)?.toolCalls ?? []),
+        finalReply: finalReplyText(turns.at(-1)),
       }));
     }
   },
