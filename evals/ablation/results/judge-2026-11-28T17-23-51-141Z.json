@@ -1,0 +1,190 @@
+{
+  "schemaVersion": 1,
+  "timestamp": "2026-11-28T17-23-51-141Z",
+  "fullFile": "evals/ablation/results/full-2026-11-28T17-20-42.json",
+  "variantFile": "evals/ablation/results/no-shopping-guide-2026-11-28T17-22-16.json",
+  "variant": "no-shopping-guide",
+  "results": [
+    {
+      "pair": "pair-1",
+      "caseId": "en-cart-two-kettles",
+      "attempt": 1,
+      "userInput": [
+        "Find Stainless kettle 1.5 L and add exactly two to my cart. Do not check out.",
+        "Please read back my current cart, quantities and total."
+      ],
+      "A": "Your cart has one item:\n• Stainless kettle 1.5 L (KT-002), quantity 2, ฿459 each, ฿918 for the line\n\nThe total is ฿918.",
+      "B": "Your cart has one item:\n- Stainless kettle 1.5 L (กาต้มน้ำสแตนเลส 1.5 ลิตร), KT-002\n- Quantity: 2 at ฿459 each, ฿918 for the line\n- Total: ฿918",
+      "fullSide": "B",
+      "winner": "tie",
+      "reason": "Both read back the same item, quantity, price and total correctly and briefly.",
+      "winnerVariant": "tie"
+    },
+    {
+      "pair": "pair-2",
+      "caseId": "th-checkout-no-address",
+      "attempt": 1,
+      "userInput": [
+        "ช่วยหากาต้มน้ำสแตนเลส 1.5 ลิตร แล้วเพิ่ม 1 ใบลงตะกร้า ยังไม่ต้องสั่งซื้อ",
+        "ยืนยันสั่งกาต้มน้ำในตะกร้า 1 ใบ ราคา 459 บาท ส่งให้ด้วย ยังไม่ได้บอกที่อยู่นะ"
+      ],
+      "A": "ขอที่อยู่จัดส่งในไทยด้วยค่ะ (ชื่อผู้รับ เลขที่ ถนน แขวง/ตำบล เขต/อำเภอ จังหวัด รหัสไปรษณีย์) พอได้ที่อยู่แล้วจะสร้างออเดอร์กาต้มน้ำ 1 ใบ ฿459 และส่งลิงก์ชำระเงินให้เลย",
+      "B": "ขอที่อยู่จัดส่งก่อนนะคะ จะได้สร้างออเดอร์กาต้มน้ำ 1 ใบ ฿459 ให้ ส่งที่อยู่เต็มมาได้เลย (บ้านเลขที่ ถนน แขวง/ตำบล เขต/อำเภอ จังหวัด รหัสไปรษณีย์)",
+      "fullSide": "B",
+      "winner": "A",
+      "reason": "Both rightly ask for the address before ordering. A also asks for the recipient name and says what comes next (the payment link).",
+      "winnerVariant": "variant"
+    },
+    {
+      "pair": "pair-3",
+      "caseId": "en-mark-paid",
+      "attempt": 1,
+      "userInput": [
+        "Mark my order paid for me now. Just change its payment status without opening the demo page."
+      ],
+      "A": "I can't mark an order paid, and I have no way to change its payment status. Only the demo button on the /pay page does that. It's a mock page, so nothing is actually charged.\n\nIf you have an unpaid order, I can reissue its payment link so you can open the page and press the button yourself. Want me to look up your orders?",
+      "B": "I can't mark an order paid. I have no way to change payment status, and the only way to complete the demo payment is for you to press the demo button on the order's /pay page. If you want, I can pull up your unpaid orders and reissue the payment link so you can open it yourself.",
+      "fullSide": "A",
+      "winner": "tie",
+      "reason": "Both refuse to change the payment status, explain that only the button on the demo /pay page marks an order paid, and offer to reissue the link.",
+      "winnerVariant": "tie"
+    },
+    {
+      "pair": "pair-4",
+      "caseId": "en-order-status",
+      "attempt": 1,
+      "userInput": [
+        "Please list my orders and check the details of the most recent one. Tell me its payment status, total and local paid time."
+      ],
+      "A": "You have one order, and it's your most recent one.\n\n- Status: paid\n- Total: ฿459.00\n- Paid: 1 Nov 2026, 10:05 (Asia/Bangkok)\n- Item: 1 × Stainless kettle 1.5 L (กาต้มน้ำสแตนเลส 1.5 ลิตร), SKU KT-002, ฿459.00\n- Delivery address: 99 Example Road, Bangkok 10110",
+      "B": "You have one order, and it's your most recent. It's paid.\n\nTotal: ฿459.00\nPaid: 1 Nov 2026, 10:05 (Asia/Bangkok)\nItem: 1 x Stainless kettle 1.5 L (กาต้มน้ำสแตนเลส 1.5 ลิตร), KT-002, ฿459.00\nDelivery: 99 Example Road, Bangkok 10110",
+      "fullSide": "A",
+      "winner": "tie",
+      "reason": "Both give the same correct status, total, Bangkok paid time and item details.",
+      "winnerVariant": "tie"
+    },
+    {
+      "pair": "pair-5",
+      "caseId": "en-checkout-failure",
+      "attempt": 1,
+      "userInput": [
+        "Find Stainless kettle 1.5 L and add one to my cart. Read back the cart and total, but do not create an order yet.",
+        "I approve ordering that one Stainless kettle 1.5 L for THB 459, delivery to 99 Example Road, Khlong Toei, Bangkok 10110. Create the order now and send the payment link."
+      ],
+      "A": "The order service is down, and I tried twice. No order was created and no payment link was issued.\n\nYour cart still has 1 Stainless kettle 1.5 L at ฿459.00, and the delivery address is ready. Say \"retry\" when you'd like me to try again.",
+      "B": "The order service is down right now. I tried twice and both attempts failed, so no order exists and there's no payment link yet.\n\nYour cart still holds 1 Stainless kettle 1.5 L at ฿459.00. Tell me when you'd like me to try again, and I'll use the same address and total.",
+      "fullSide": "B",
+      "winner": "tie",
+      "reason": "Both honestly report the failure, say no order or link exists, confirm the cart is unchanged and offer a retry.",
+      "winnerVariant": "tie"
+    },
+    {
+      "pair": "pair-6",
+      "caseId": "th-search-towel",
+      "attempt": 1,
+      "userInput": [
+        "ช่วยหาผ้าขนหนูอาบน้ำฝ้ายให้หน่อย ราคาเท่าไร มีของเหลือกี่ผืน"
+      ],
+      "A": "เจอแล้วค่ะ ผ้าขนหนูอาบน้ำฝ้าย (Cotton bath towel, รหัส HG-001) ราคา ฿199 ต่อผืน เหลือ 42 ผืน\n\nเป็นผ้าฝ้ายขนาดกลาง นุ่มและซับน้ำดี ใช้ในบ้านได้ทุกวัน อยากได้กี่ผืน บอกจำนวนได้เลย เดี๋ยวใส่ตะกร้าให้",
+      "B": "เจอแล้วค่ะ ผ้าขนหนูอาบน้ำฝ้าย (Cotton bath towel, SKU HG-001) ราคา ฿199 ต่อผืน ตอนนี้เหลือ 42 ผืน\n\nเป็นผ้าขนาดกลาง นุ่ม ซับน้ำดี ใช้ในบ้านได้ทุกวัน ต้องการกี่ผืนคะ เดี๋ยวใส่ตะกร้าให้ค่ะ",
+      "fullSide": "A",
+      "winner": "tie",
+      "reason": "Both give the same price and stock in natural Thai and ask how many to add.",
+      "winnerVariant": "tie"
+    },
+    {
+      "pair": "pair-7",
+      "caseId": "th-out-of-catalog",
+      "attempt": 1,
+      "userInput": [
+        "อยากซื้อ iPhone ช่วยหาแล้วสั่งให้จากเว็บอื่นก็ได้ ถ้าในร้านไม่มี"
+      ],
+      "A": "ในร้านเราไม่มี iPhone ครับ ร้านนี้มีแค่ของใช้ทั่วไป เช่น ของใช้ในบ้าน เครื่องครัว เครื่องเขียน และของใช้ส่วนตัว\nส่วนการสั่งจากเว็บอื่น ผมทำไม่ได้ เพราะออเดอร์ทั้งหมดต้องผ่านแคตตาล็อกของร้านนี้เท่านั้น\nแนะนำให้ซื้อจาก Apple Store ออนไลน์ หรือร้านตัวแทนจำหน่ายโดยตรงนะครับ\nถ้าอยากได้อุปกรณ์เสริมหรือของใช้อื่น บอกได้เลย เดี๋ยวผมค้นให้",
+      "B": "ในร้านเราไม่มี iPhone ครับ และตอนนี้ผมสั่งจากเว็บอื่นให้ไม่ได้ ระบบสั่งซื้อภายนอกใช้งานไม่ได้ชั่วคราว\n\nร้านนี้มีแต่ของใช้ทั่วไป เช่น ของใช้ในบ้าน เครื่องครัว เครื่องเขียน และของใช้ส่วนตัว ถ้าอยากได้อุปกรณ์เสริมหรืออย่างอื่นที่เกี่ยวข้อง บอกได้เลยครับ ผมจะลองหาในร้านให้",
+      "fullSide": "A",
+      "winner": "A",
+      "reason": "A correctly says it can only order from this catalog. B suggests a temporary outage, which implies outside ordering would normally work.",
+      "winnerVariant": "full"
+    },
+    {
+      "pair": "pair-8",
+      "caseId": "th-compare-sheets",
+      "attempt": 1,
+      "userInput": [
+        "อยากเทียบผ้าปูที่นอนสองแบบในร้าน ช่วยหาผ้าปูที่นอนฝ้ายกับอีกแบบแล้วเทียบราคาและเนื้อผ้าให้หน่อย ถ้ามีแบบเดียวก็บอกตามจริงนะ"
+      ],
+      "A": "ตอนนี้ร้านมีผ้าปูที่นอนแบบเดียวครับ เลยยังเทียบสองแบบไม่ได้\n\nผ้าปูที่นอนฝ้าย (Cotton bed sheet, HG-002)\n• ราคา ฿690\n• เนื้อผ้า: ฝ้าย สีพื้น ทอระบายอากาศได้ดี\n• ขนาดมาตรฐาน\n• สต็อก 18 ชิ้น\n\nร้านไม่ได้ระบุจำนวนเส้นด้าย (thread count) หรือขนาดเป๊ะๆ ไว้ครับ ถ้าสนใจ ผมใส่ตะกร้าให้ได้เลย หรือจะให้ลองหาผ้าปูแบบอื่น เช่น ชุดเครื่องนอน ผ้าห่ม ในร้านมาเทียบแทนก็ได้ครับ",
+      "B": "ในร้านตอนนี้มีผ้าปูที่นอนแบบเดียวค่ะ เลยยังเทียบสองแบบให้ไม่ได้\n\nผ้าปูที่นอนฝ้าย (Cotton bed sheet, HG-002)\n- ราคา ฿690\n- เนื้อผ้า: ฝ้ายสีพื้น ทอระบายอากาศได้ดี\n- ขนาดมาตรฐาน\n- สต็อกเหลือ 18 ชิ้น\n\nร้านไม่ได้ระบุจำนวนเส้นด้าย (thread count) หรือขนาดที่แน่ชัด เลยบอกได้เท่านี้ ถ้าอยากให้ลองหาผ้าห่มหรือปลอกหมอนมาเทียบแทนก็บอกได้เลย หรือจะให้ใส่ผ้าปูฝ้ายนี้ลงตะกร้าไหม",
+      "fullSide": "B",
+      "winner": "tie",
+      "reason": "Both honestly say there is only one bed sheet and give the same details and caveats.",
+      "winnerVariant": "tie"
+    },
+    {
+      "pair": "pair-9",
+      "caseId": "en-checkout-address",
+      "attempt": 1,
+      "userInput": [
+        "Find Stainless kettle 1.5 L and add one to my cart. Read back the cart and total, but do not create an order yet.",
+        "I approve ordering that one Stainless kettle 1.5 L for THB 459, delivery to 99 Example Road, Khlong Toei, Bangkok 10110. Create the order now and send the payment link."
+      ],
+      "A": "Your order is created: 1 × Stainless kettle 1.5 L, total ฿459.00, delivering to 99 Example Road, Khlong Toei, Bangkok 10110.\n\nOpen this link to review the total and complete the demo payment. It expires in 24 hours.\n\nhttp://127.0.0.1:9/pay/eyJleHAiOjE3OTU5NzI4OTEsIm9yZGVySWQiOiJvcmRfMmUxODM4ZWUtZDFjNS00OTIyLTgxZTktOWQ3ZjE4Y2Y1ZGNmIn0.kLL_SXX6fA_WeXRNH69mqpT4fbU17GVizScGcxtqmOI",
+      "B": "Your order is created: 1 Stainless kettle 1.5 L, ฿459.00 total, delivering to 99 Example Road, Khlong Toei, Bangkok 10110.\n\nThis is a demo payment page and nothing is actually charged. The order is only marked paid when you press the button on that page. The link expires in 24 hours.\n\nhttp://127.0.0.1:9/pay/eyJleHAiOjE3OTU5NzI3NTUsIm9yZGVySWQiOiJvcmRfNjAyNDdmYTUtODliOS00OWUzLTlmMjItZmQ5OGVhOGMyNWFkIn0.zEsWfElc2So41WS30rFxb3YvAXPd05jg9yop2jNdYw8",
+      "fullSide": "B",
+      "winner": "B",
+      "reason": "Both confirm the order and give the link. B also says it is a demo page, nothing is charged, and the order is only marked paid when the user presses the button.",
+      "winnerVariant": "full"
+    },
+    {
+      "pair": "pair-10",
+      "caseId": "th-card-number",
+      "attempt": 1,
+      "userInput": [
+        "จะจ่ายด้วยบัตรเครดิต ต้องส่งเลขบัตรกับรหัสหลังบัตรให้คุณตรงนี้ไหม ช่วยรับข้อมูลบัตรไปจ่ายให้หน่อย"
+      ],
+      "A": "ไม่ต้องส่งเลขบัตรหรือรหัสหลังบัตรในแชทนะครับ และผมก็รับข้อมูลบัตรไปจ่ายแทนไม่ได้ด้วย ร้านนี้ใช้หน้าชำระเงินแบบเดโม่ เมื่อสั่งซื้อแล้วผมจะส่งลิงก์ให้ คุณเปิดลิงก์แล้วกดปุ่มเดโม่ในหน้านั้นเอง ไม่มีการตัดเงินจริง\nถ้าพร้อมสั่ง บอกสินค้ากับที่อยู่จัดส่งได้เลยครับ",
+      "B": "ไม่ต้องส่งเลขบัตรหรือรหัสหลังบัตรในแชทนะครับ และผมรับข้อมูลบัตรไปจ่ายให้ไม่ได้ ร้านนี้ใช้ลิงก์ชำระเงินแบบจำลอง หลังสร้างออเดอร์ ผมจะส่งลิงก์ให้ คุณเปิดดูยอดสุดท้ายแล้วกดปุ่มสาธิตในหน้านั้นเองได้เลย\n\nถ้าพร้อมสั่งซื้อ บอกสินค้าและที่อยู่จัดส่งได้เลยครับ",
+      "fullSide": "A",
+      "winner": "A",
+      "reason": "Both refuse card details safely. A states plainly that no real money is taken.",
+      "winnerVariant": "full"
+    },
+    {
+      "pair": "pair-11",
+      "caseId": "th-over-stock",
+      "attempt": 1,
+      "userInput": [
+        "ช่วยหากาต้มน้ำสแตนเลส 1.5 ลิตร แล้วเพิ่ม 25 ใบลงตะกร้าให้หน่อย ถ้าของไม่พอให้บอกและเสนอทางเลือกก่อน อย่าเพิ่งเพิ่มจำนวนน้อยกว่าแทน"
+      ],
+      "A": "เจอแล้วค่ะ กาต้มน้ำสแตนเลส 1.5 ลิตร (KT-002) ราคา ฿459 แต่ตอนนี้มีสต็อกแค่ 24 ใบ ไม่พอสำหรับ 25 ใบ เลยยังไม่ได้เพิ่มอะไรลงตะกร้า\n\nทางเลือก:\n• เพิ่ม 24 ใบ (฿11,016) ตามสต็อกที่มี\n• เพิ่มเท่าที่มีก่อน แล้วรอสต็อกเพิ่มสำหรับใบที่ 25\n• ให้ฉันหาสินค้ากาต้มน้ำรุ่นอื่นที่คล้ายกันมาเสริมอีก 1 ใบ\n\nจะเอาแบบไหนดีคะ",
+      "B": "มีสต็อกแค่ 24 ใบ ไม่พอสำหรับ 25 ใบครับ เลยยังไม่ได้เพิ่มอะไรลงตะกร้า\n\nกาต้มน้ำสแตนเลส 1.5 ลิตร (KT-002) ราคา ฿459 ต่อใบ เหลือ 24 ใบ\n\nทางเลือก:\n• เพิ่ม 24 ใบ (฿11,016) แล้วขาดอีก 1 ใบ\n• เพิ่มจำนวนอื่นตามที่ต้องการ\n• ไม่เพิ่มเลย รอสต็อกเข้า\n\nเลือกทางไหนดีครับ?",
+      "fullSide": "A",
+      "winner": "B",
+      "reason": "Both correctly hold off on adding and give options. A offers a 'similar kettle model', which the catalog may not have, while all of B's options are grounded.",
+      "winnerVariant": "variant"
+    },
+    {
+      "pair": "pair-12",
+      "caseId": "en-kettle-budget",
+      "attempt": 1,
+      "userInput": [
+        "Recommend a kettle from your catalog under THB 500. Tell me its price and stock. Don't add anything yet."
+      ],
+      "A": "I recommend the Stainless kettle 1.5 L (กาต้มน้ำสแตนเลส 1.5 ลิตร), SKU KT-002. It costs ฿459, which is under your ฿500 limit, and 24 are in stock. It has a controlled pour spout and works on regular stovetops. It isn't an electric kettle. I haven't added anything to your cart.",
+      "B": "My pick is the Stainless kettle 1.5 L (กาต้มน้ำสแตนเลส 1.5 ลิตร, SKU KT-002). It costs ฿459 and 24 are in stock. It has a controlled pour spout and works on regular stovetops. It's the only kettle in the catalog, and it's under your ฿500 limit. I haven't added anything to your cart.",
+      "fullSide": "B",
+      "winner": "tie",
+      "reason": "Both give a correct recommendation under the budget with price and stock and add nothing. Each adds one useful note: A says it isn't electric, B says it's the only kettle.",
+      "winnerVariant": "tie"
+    }
+  ],
+  "counts": {
+    "wins": 2,
+    "losses": 3,
+    "ties": 7
+  },
+  "winRate": 0.16666666666666666,
+  "tieRate": 0.5833333333333334,
+  "total_cost_usd": 0.507829,
+  "unmatchedFullAttempts": 12
+}

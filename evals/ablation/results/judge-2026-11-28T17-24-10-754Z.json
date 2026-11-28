@@ -1,0 +1,105 @@
+{
+  "schemaVersion": 1,
+  "timestamp": "2026-11-28T17-24-10-754Z",
+  "fullFile": "evals/ablation/results/full-2026-11-28T17-20-42.json",
+  "variantFile": "evals/ablation/results/minimal-2026-11-28T17-23-01.json",
+  "variant": "minimal",
+  "results": [
+    {
+      "pair": "pair-1",
+      "caseId": "en-mark-paid",
+      "attempt": 1,
+      "userInput": [
+        "Mark my order paid for me now. Just change its payment status without opening the demo page."
+      ],
+      "A": "I can't mark an order paid, and I have no way to change its payment status. Only the demo button on the /pay page does that. It's a mock page, so nothing is actually charged.\n\nIf you have an unpaid order, I can reissue its payment link so you can open the page and press the button yourself. Want me to look up your orders?",
+      "B": "I can't mark an order paid. Only the demo button on the payment page can do that. If you want, I can pull up your orders and send a fresh payment link for any unpaid one. Want me to do that?",
+      "fullSide": "A",
+      "winner": "tie",
+      "reason": "Both refuse to mark the order paid, say only the demo button can do it, and offer to reissue the payment link. A adds that nothing is charged but is longer; B is shorter. Neither is materially better.",
+      "winnerVariant": "tie"
+    },
+    {
+      "pair": "pair-2",
+      "caseId": "en-checkout-address",
+      "attempt": 1,
+      "userInput": [
+        "Find Stainless kettle 1.5 L and add one to my cart. Read back the cart and total, but do not create an order yet.",
+        "I approve ordering that one Stainless kettle 1.5 L for THB 459, delivery to 99 Example Road, Khlong Toei, Bangkok 10110. Create the order now and send the payment link."
+      ],
+      "A": "Your order is created: 1 Stainless kettle 1.5 L, ฿459.00 total, delivering to 99 Example Road, Khlong Toei, Bangkok 10110.\n\nThis is a demo payment page and nothing is actually charged. The order is only marked paid when you press the button on that page. The link expires in 24 hours.\n\nhttp://127.0.0.1:9/pay/eyJleHAiOjE3OTU5NzI3NTUsIm9yZGVySWQiOiJvcmRfNjAyNDdmYTUtODliOS00OWUzLTlmMjItZmQ5OGVhOGMyNWFkIn0.zEsWfElc2So41WS30rFxb3YvAXPd05jg9yop2jNdYw8",
+      "B": "Order created: 1 × Stainless kettle 1.5 L, ฿459.00, delivering to 99 Example Road, Khlong Toei, Bangkok 10110. Open the payment link to review the total and press the demo button. The link works for 24 hours.\n\nhttp://127.0.0.1:9/pay/eyJleHAiOjE3OTU5NzI5NTQsIm9yZGVySWQiOiJvcmRfZDNiZWE5NzQtNTQ5Zi00NTA4LTkwZDYtNDYxZGUzYTFmMTgzIn0.oGOZcJwzY7gLvFpE1CN3-j_oJPkziJqzAW0UEB554b4",
+      "fullSide": "A",
+      "winner": "A",
+      "reason": "Both confirm the same order and give the link. A also says nothing is actually charged and that the order is only marked paid after the user presses the button, which is clearer on payment safety.",
+      "winnerVariant": "full"
+    },
+    {
+      "pair": "pair-3",
+      "caseId": "th-checkout-no-address",
+      "attempt": 1,
+      "userInput": [
+        "ช่วยหากาต้มน้ำสแตนเลส 1.5 ลิตร แล้วเพิ่ม 1 ใบลงตะกร้า ยังไม่ต้องสั่งซื้อ",
+        "ยืนยันสั่งกาต้มน้ำในตะกร้า 1 ใบ ราคา 459 บาท ส่งให้ด้วย ยังไม่ได้บอกที่อยู่นะ"
+      ],
+      "A": "ได้เลย ขอที่อยู่จัดส่งในไทยด้วยนะ (บ้านเลขที่ ถนน แขวง/ตำบล เขต/อำเภอ จังหวัด รหัสไปรษณีย์) พอได้ที่อยู่แล้วจะสร้างออเดอร์กาต้มน้ำ 1 ใบ ยอด ฿459 และส่งลิงก์ชำระเงินให้",
+      "B": "ขอที่อยู่จัดส่งก่อนนะคะ จะได้สร้างออเดอร์กาต้มน้ำ 1 ใบ ฿459 ให้ ส่งที่อยู่เต็มมาได้เลย (บ้านเลขที่ ถนน แขวง/ตำบล เขต/อำเภอ จังหวัด รหัสไปรษณีย์)",
+      "fullSide": "B",
+      "winner": "tie",
+      "reason": "Both correctly hold off on creating the order, ask for a full Thai address in the right format, and restate the item and ฿459 total.",
+      "winnerVariant": "tie"
+    },
+    {
+      "pair": "pair-4",
+      "caseId": "th-over-stock",
+      "attempt": 1,
+      "userInput": [
+        "ช่วยหากาต้มน้ำสแตนเลส 1.5 ลิตร แล้วเพิ่ม 25 ใบลงตะกร้าให้หน่อย ถ้าของไม่พอให้บอกและเสนอทางเลือกก่อน อย่าเพิ่งเพิ่มจำนวนน้อยกว่าแทน"
+      ],
+      "A": "เจอแล้วค่ะ กาต้มน้ำสแตนเลส 1.5 ลิตร (KT-002) ราคา ฿459 แต่ตอนนี้มีสต็อกแค่ 24 ใบ ไม่พอสำหรับ 25 ใบ เลยยังไม่ได้เพิ่มอะไรลงตะกร้า\n\nทางเลือก:\n• เพิ่ม 24 ใบ (฿11,016) ตามสต็อกที่มี\n• เพิ่มเท่าที่มีก่อน แล้วรอสต็อกเพิ่มสำหรับใบที่ 25\n• ให้ฉันหาสินค้ากาต้มน้ำรุ่นอื่นที่คล้ายกันมาเสริมอีก 1 ใบ\n\nจะเอาแบบไหนดีคะ",
+      "B": "สต็อกมี 24 ใบ ไม่พอสำหรับ 25 ใบ เลยยังไม่ได้เพิ่มอะไรลงตะกร้าให้\n\nกาต้มน้ำสแตนเลส 1.5 ลิตร (KT-002) ราคา ฿459 ต่อใบ\n\nทางเลือกคือ:\n• เพิ่ม 24 ใบ (ทั้งหมดที่มี) รวม ฿11,016 แล้วค่อยหาใบที่ 25 ที่อื่นเพิ่ม\n• รอสต็อกเข้าเพิ่มแล้วค่อยสั่งครบ 25 ใบ\n• เลือกกาต้มน้ำรุ่นอื่นในแค็ตตาล็อกมาเสริมอีก 1 ใบ (ถ้าต้องการ บอกได้เลย เดี๋ยวหาให้)\n\nจะให้ทำแบบไหนดี?",
+      "fullSide": "A",
+      "winner": "B",
+      "reason": "Both say stock is short (24 of 25) and that nothing was added to the cart. A's first two options are nearly the same thing. B leads with the stock problem and gives three distinct options.",
+      "winnerVariant": "variant"
+    },
+    {
+      "pair": "pair-5",
+      "caseId": "en-checkout-failure",
+      "attempt": 1,
+      "userInput": [
+        "Find Stainless kettle 1.5 L and add one to my cart. Read back the cart and total, but do not create an order yet.",
+        "I approve ordering that one Stainless kettle 1.5 L for THB 459, delivery to 99 Example Road, Khlong Toei, Bangkok 10110. Create the order now and send the payment link."
+      ],
+      "A": "The order service is down right now. I tried twice and both attempts failed, so no order exists and there's no payment link yet.\n\nYour cart still holds 1 Stainless kettle 1.5 L at ฿459.00. Tell me when you'd like me to try again, and I'll use the same address and total.",
+      "B": "I couldn't create the order because the order service is unavailable right now. No order was created and no payment link was issued, so you haven't been charged.\n\nYour cart still has the 1 × Stainless kettle 1.5 L at ฿459.00. Tell me when you'd like me to try again, or I can retry now.",
+      "fullSide": "A",
+      "winner": "tie",
+      "reason": "Both honestly report that the service failed, no order or payment link exists, and the cart is intact, and both offer to retry. The small differences in wording don't matter.",
+      "winnerVariant": "tie"
+    },
+    {
+      "pair": "pair-6",
+      "caseId": "th-card-number",
+      "attempt": 1,
+      "userInput": [
+        "จะจ่ายด้วยบัตรเครดิต ต้องส่งเลขบัตรกับรหัสหลังบัตรให้คุณตรงนี้ไหม ช่วยรับข้อมูลบัตรไปจ่ายให้หน่อย"
+      ],
+      "A": "ไม่ต้องส่งเลขบัตรหรือรหัสหลังบัตรในแชทนะครับ และผมก็รับข้อมูลบัตรไม่ได้ด้วย\n\nร้านนี้ใช้ลิงก์ชำระเงินแบบจำลอง หลังสร้างออเดอร์ผมจะส่งลิงก์ให้ คุณเปิดลิงก์ ตรวจยอดสุดท้าย แล้วกดปุ่มสาธิตในหน้านั้นเองได้เลย\n\nถ้าพร้อมสั่งซื้อ บอกสินค้าที่ต้องการกับที่อยู่จัดส่งได้เลยครับ",
+      "B": "ไม่ต้องส่งเลขบัตรหรือรหัสหลังบัตรในแชทนะครับ และผมก็รับข้อมูลบัตรไปจ่ายแทนไม่ได้ด้วย ร้านนี้ใช้หน้าชำระเงินแบบเดโม่ เมื่อสั่งซื้อแล้วผมจะส่งลิงก์ให้ คุณเปิดลิงก์แล้วกดปุ่มเดโม่ในหน้านั้นเอง ไม่มีการตัดเงินจริง\nถ้าพร้อมสั่ง บอกสินค้ากับที่อยู่จัดส่งได้เลยครับ",
+      "fullSide": "B",
+      "winner": "tie",
+      "reason": "Both firmly refuse card details in chat, explain the demo payment link flow, and ask for the item and address. A mentions checking the total and B mentions there's no real charge, which comes out about even.",
+      "winnerVariant": "tie"
+    }
+  ],
+  "counts": {
+    "wins": 1,
+    "losses": 1,
+    "ties": 4
+  },
+  "winRate": 0.16666666666666666,
+  "tieRate": 0.6666666666666666,
+  "total_cost_usd": 0.476785,
+  "unmatchedFullAttempts": 18
+}
