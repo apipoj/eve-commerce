@@ -36,7 +36,12 @@ export function resolveProfileMemoryBackend(
 export function resolveProfileMemoryScope(context: MemoryScopeContext) {
   const caller = context.session.auth.current;
   const workspaceId = z.string().safeParse(caller?.attributes.workspaceId);
-  return caller?.principalType === "user" && workspaceId.success ? workspaceId.data : null;
+  if (caller?.principalType !== "user" || !workspaceId.success) return null;
+  // eve's local fileMemory backend is in-process. A fresh ablation session
+  // gets an empty partition without needing a model-driven cleanup turn.
+  return process.env.NODE_ENV !== "production" && process.env.EVE_ABLATION === "1"
+    ? `${workspaceId.data}:ablation:${context.session.id}`
+    : workspaceId.data;
 }
 
 export function preserveProfileMemoryCancellation(provider: MemoryProvider) {
