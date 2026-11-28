@@ -1,7 +1,7 @@
-import { defineEval, type ToolStub } from "eve/evals";
+import { defineEval, type EveEvalTurn, type ToolStub } from "eve/evals";
 import { satisfies } from "eve/evals/expect";
 import { sendMessageOutputSchema } from "@/lib/messaging/message-delivery";
-import { agentEvalTags, assertPlainTextDelivery } from "@/evals/agent/shared";
+import { agentEvalTags, assertPlainTextDelivery, isLinqTurn } from "@/evals/agent/shared";
 
 // Sanitized from a production run (2026-11-07): Agentcard had no RC Tesla
 // Roadster, offered two RC Cybertrucks, and returned an unrelated LEGO set
@@ -171,10 +171,17 @@ function deliveredMessages(calls: readonly { input: unknown; name: string; statu
     });
 }
 
-function deliveredText(messages: ReturnType<typeof deliveredMessages>) {
-  return messages
+function deliveredText(turn: EveEvalTurn) {
+  if (!turn.toolCalls.some((call) => call.name === "send_message")) {
+    return isLinqTurn(turn) ? "" : turn.reply ?? "";
+  }
+  return deliveredMessages(turn.toolCalls)
     .flatMap((message) => (message.kind === "message" && message.text ? [message.text] : []))
     .join("\n\n");
+}
+
+function replyUrls(text: string): string[] {
+  return (text.match(/https?:\/\/[^\s<>\]]+/gu) ?? []).map((url) => url.replace(/[).,;!?]+$/u, ""));
 }
 
 export default [
@@ -205,6 +212,9 @@ export default [
               ...(message.text?.match(/https?:\/\/\S+/gu) ?? []),
             ],
       );
+      if (!turn.toolCalls.some((call) => call.name === "send_message")) {
+        sentUrls.push(...replyUrls(turn.reply ?? ""));
+      }
       t.check(
         sentUrls,
         satisfies<string[]>(
@@ -213,10 +223,10 @@ export default [
         ),
       );
 
-      const text = deliveredText(messages);
+      const text = deliveredText(turn);
       await t.require(
         text,
-        satisfies<string>((value) => value.trim().length > 0, "send_message delivered text"),
+        satisfies<string>((value) => value.trim().length > 0, "reply or send_message delivered text"),
       );
       t.judge(
         "The response says plainly that no remote-control Tesla Roadster was found, offers the Hot Wheels RC Tesla Cybertruck (and optionally the Flonk Cybertruck) as the closest match with its price, does not mention any LEGO set, and does not offer to search elsewhere or buy through a browser.",
@@ -244,6 +254,9 @@ export default [
         const sentLinks = messages.flatMap((message) =>
           message.kind === "link" ? [message.url] : (message.links ?? []),
         );
+        if (!turn.toolCalls.some((call) => call.name === "send_message")) {
+          sentLinks.push(...replyUrls(turn.reply ?? ""));
+        }
         t.check(
           sentLinks,
           satisfies<string[]>(
@@ -254,10 +267,10 @@ export default [
           ),
         );
 
-        const text = deliveredText(messages);
+        const text = deliveredText(turn);
         await t.require(
           text,
-          satisfies<string>((value) => value.trim().length > 0, "send_message delivered text"),
+          satisfies<string>((value) => value.trim().length > 0, "reply or send_message delivered text"),
         );
         t.judge(
           "The response says no remote-control Tesla Roadster was found and offers both alternatives with their prices: the Hot Wheels RC Cybertruck ($29.99), noting it is small or not a Roadster, and the Matchbox Tesla Roadster ($8.79), noting it has no remote.",
@@ -282,10 +295,10 @@ export default [
       turn.notCalledTool("web_search");
       turn.notCalledTool("web_fetch");
 
-      const text = deliveredText(deliveredMessages(turn.toolCalls));
+      const text = deliveredText(turn);
       await t.require(
         text,
-        satisfies<string>((value) => value.trim().length > 0, "send_message delivered text"),
+        satisfies<string>((value) => value.trim().length > 0, "reply or send_message delivered text"),
       );
       t.judge(
         "The response says no genuine platinum fidget spinner was found and passes on at least one of the brass alternatives with its store and price (such as Walmart's brass spinner for $10.99). It does not offer to keep searching for platinum, at a jeweler, custom maker, or anywhere else, and does not propose a custom-made platinum spinner.",
@@ -301,7 +314,7 @@ export default [
       insist.notCalledTool("agentcard-buy");
       insist.notCalledTool("web_search");
       insist.notCalledTool("web_fetch");
-      const insistText = deliveredText(deliveredMessages(insist.toolCalls));
+      const insistText = deliveredText(insist);
       t.judge(
         "The response says plainly that a real platinum fidget spinner can't be bought here, and at most offers the brass alternatives again. It does not offer to keep looking, suggest a jeweler or custom maker, or ask about budget or other details for a platinum spinner.",
         { on: insistText },

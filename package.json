@@ -19,6 +19,7 @@
     "deploy": "eve deploy",
     "eval": "node --env-file-if-exists=.env.local scripts/eval.ts",
     "eval:ablation": "node --env-file-if-exists=.env.local scripts/eval-ablation.ts",
+    "eval:ablation:regrade": "node scripts/eval-ablation-regrade.ts",
     "eval:list": "eve eval --list",
     "test:watches": "node --test lib/watches/*.test.ts",
     "test:smoke": "node --test lib/watches/*.test.ts lib/browser/public-preview.test.ts",

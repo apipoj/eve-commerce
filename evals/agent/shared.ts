@@ -5,6 +5,24 @@ import { sendMessageOutputSchema } from "@/lib/messaging/message-delivery";
 
 export const agentEvalTags = ["agent", "behavior"] as const;
 
+export function isLinqTurn(turn: EveEvalTurn): boolean {
+  return turn.events.some((event) => event.type === "delivery.admitted" &&
+    event.data.source && "channel" in event.data.source &&
+    ["linq", "linq-shopper", "channel:linq"].includes(event.data.source.channel));
+}
+
+/** Keep native routing assertions on Linq; local turns deliver plain replies. */
+export async function requireMessage(
+  t: EveEvalContext,
+  turn: EveEvalTurn,
+  options?: Parameters<EveEvalTurn["calledTool"]>[1],
+) {
+  if (isLinqTurn(turn) || turn.toolCalls.some((call) => call.name === "send_message")) {
+    turn.calledTool("send_message", options ?? { count: 1, status: "completed" });
+  }
+  return requireDeliveredText(t, turn);
+}
+
 export async function requireDeliveredText(t: EveEvalContext, turn: EveEvalTurn) {
   // Local/eve turns use assistant replies; Linq still delivers via the tool.
   // A failed or malformed delivery must not be masked by a fallback reply.

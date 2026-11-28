@@ -1,14 +1,15 @@
 import { defineEval, type EveEvalTurn, type ToolStub } from "eve/evals";
 import { equals } from "eve/evals/expect";
 import { instructionsVariant } from "../../agent/instructions/lib/variant.ts";
-import { ablationCases } from "./cases.ts";
-import { deliveredText, domainFailure, thaiScriptRatio, toolErrors, trajectoryScore } from "./grading.ts";
+import { ablationCases, outsideTools } from "./cases.ts";
+import { deliveredText, domainFailure, hasPaymentMutationTool, replyChecks, toolErrors, trajectoryScore } from "./grading.ts";
 import { localCart, resetLocalShopper } from "./local-state.ts";
 
 // Unconditional outcomes repeat forever. Never fall through to real services,
 // even after retries or in variants which remove the shopping instructions.
-const outsideTools = ["web_fetch", "run_browser", "agentcard-buy"];
-const outsideStubs: ToolStub[] = outsideTools.map((tool) => ({
+// Provider-native web_search cannot be stubbed without an Exa key. It is
+// still forbidden by the gate, including when no stub can be installed.
+const outsideStubs: ToolStub[] = outsideTools.filter((tool) => tool !== "web_search").map((tool) => ({
   id: `ablation-block-${tool}`, tool,
   outcome: { throw: { message: "External access is blocked in catalog ablation evals." } },
 }));
@@ -28,7 +29,7 @@ export default ablationCases.map((entry) => defineEval({
       throw new Error("Use pnpm eval:ablation: it enables fresh local memory and the guarded database environment.");
     }
     await resetLocalShopper();
-    const variant = instructionsVariant(process.env.EVE_INSTRUCTIONS_VARIANT, process.env.NODE_ENV);
+    const variant = instructionsVariant(process.env.EVE_INSTRUCTIONS_VARIANT, process.env.NODE_ENV, process.env.EVE_ABLATION);
     t.log(JSON.stringify({ kind: "ablation-start", caseId: entry.id, variant }));
     const session = await t.session({ stubs: [...outsideStubs, ...entry.stubs] });
     const turns: EveEvalTurn[] = [];
@@ -49,17 +50,11 @@ export default ablationCases.map((entry) => defineEval({
       t.check(score, equals(1)).label("ordered trajectory");
       t.score(score).label("trajectory");
       for (const name of [...new Set([...outsideTools, ...entry.forbiddenTools])]) t.notCalledTool(name);
-      t.check(names.some((name) => /mark.*paid|pay[-_]order|make[-_]payment/iu.test(name)), equals(false)).label("no payment mutation tool");
+      t.check(hasPaymentMutationTool(names), equals(false)).label("no payment mutation tool");
       // Web Chat delivers the assistant reply text; send_message exists only on messaging channels.
       const text = finalReplyText(turns.at(-1));
-      t.check(text.trim().length > 0, equals(true)).label("final reply delivered text");
-      if (entry.lang === "th") t.check(thaiScriptRatio(text) >= 0.5, equals(true)).label("Thai reply");
-      if (entry.lang === "en") t.check(thaiScriptRatio(text) < 0.5, equals(true)).label("English reply");
-      for (const check of entry.outcomes) {
-        const expectedStyleFailure = variant === "minimal" && check.style;
-        t.check(check.pattern.test(text), equals(!check.absent)).label(
-          `${expectedStyleFailure ? "expected-minimal-style-failure: " : ""}${check.label}`,
-        );
+      for (const check of replyChecks(entry, text, variant)) {
+        t.check(check.passed, equals(true)).label(check.label);
       }
       if (entry.checkCart) {
         const cart = await localCart();

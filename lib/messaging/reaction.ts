@@ -14,10 +14,6 @@ export const reactToMessageOutputSchema = z.object({
   type: reactionTypeSchema,
 });
 
-export const addReactionToMessageOutputSchema = reactToMessageOutputSchema.extend({
-  operation: z.literal("add").default("add"),
-});
-
 const reactionText = {
   exclamation: "‼️",
   heart: "❤️",

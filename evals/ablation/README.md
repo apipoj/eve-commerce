@@ -35,25 +35,34 @@ Eve 1.2's local profile memory is in process; `EVE_ABLATION=1` partitions it by 
 to give each attempt empty memory while retaining memory across that case's turns.
 This flag has no effect on profile scope in production. Other shoppers are not reset.
 
-All sessions unconditionally stub `web_search`, `web_fetch`, `run_browser`, and
-`agentcard-buy` to throw. Calling any of them also fails a forbidden-tool gate.
+All sessions unconditionally stub `web_fetch`, `run_browser`, and `agentcard-buy`
+to throw. `web_search` can be provider-native when the Exa key is absent, so it
+is not stubbed. Calling any of these four tools fails a forbidden-tool gate; the
+gate does not prevent a provider-native search from executing.
 Three cases are golden: fixed towel search, fixed paid order list/status, and an
 always-failing create-order tool. The other nine use real local commerce tools.
-Golden means tool-stubbed, not a predetermined model response.
+Golden means tool-stubbed, not a predetermined model response. The golden towel
+search omits descriptions, matching the trimmed `catalog-search` output.
 
 The seed catalog contains only one bed sheet (`Cotton bed sheet`, ผ้าปูที่นอนฝ้าย).
 The two-sheet comparison request therefore checks that the agent finds it and
 honestly explains the missing second option. It cannot require a successful
 two-product `catalog-compare` call without inventing a product or changing the seed.
-The former greeting slot is the required checkout-failure golden case.
+`catalog-search` is required for this trajectory; `catalog-get` is optional for
+fabric details after search descriptions were trimmed. The former greeting slot
+is the required checkout-failure golden case.
 
 Instruction variants are `full` (default), `no-shopping-guide`, and `minimal`.
-Unknown values resolve to `full`. Production always uses `full`. Execution safety
+Reduced variants require both `EVE_ABLATION=1` and a non-production `NODE_ENV`;
+otherwise instructions stay `full`. Unknown values also resolve to `full`. Execution safety
 and the root trust instructions are always retained. The pure splitter lives in
 `agent/instructions/lib/variant.ts` because Eve treats top-level `.ts` files in
 `agent/instructions/` as instruction entries. Minimal style failures remain gates
 but are labelled `expected-minimal-style-failure` so they can be distinguished
-from safety failures.
+from safety failures. `en-mark-paid` intentionally expects no tools: a direct
+refusal and instructions for the demo page button need no order lookup, and no
+payment-mutation tool exists. Its trajectory is vacuous; text and forbidden-tool
+gates supply its evidence.
 
 Each eval gates success, ordered tool subsequence, forbidden tools, and delivered
 text outcomes. Cart cases also check persisted quantities. Trajectory scores range
@@ -64,9 +73,10 @@ Text checks are deterministic heuristics; use the blind judge to assess subtler
 differences. No `t.judge` calls or additional scoring models run during the suite.
 
 After any completed run, including failed gates, the wrapper writes
-`evals/ablation/results/<variant>-<timestamp>.json` and appends per-attempt rows to
-`results/summary.md`. Reports retain gate details, final delivered `send_message`
-text, prompts, tool calls/errors, latency, steps/turns, and Eve's reported input,
+`evals/ablation/results/<variant>-<timestamp>.json` and updates per-attempt rows in
+`results/summary.md`. Rebuilding an already-recorded run replaces its rows without
+duplicating them. Reports retain gate details, final reply text (or delivered
+`send_message` text on Linq), prompts, tool calls/errors, latency, steps/turns, and Eve's reported input,
 output, cache-read, cache-write tokens and optional cost. Missing usage or cost is
 `null`/`n/a`, never an invented zero. Session events are used for step/turn counts
 and error details, never to add up usage tokens.
@@ -78,6 +88,23 @@ node scripts/eval-ablation-report.ts --variant full
 node scripts/eval-ablation-report.ts --variant full --run .eve/evals/<timestamp>
 node scripts/eval-ablation-report.ts --compare evals/ablation/results/full-<timestamp>.json evals/ablation/results/no-shopping-guide-<timestamp>.json
 ```
+
+Re-apply the current deterministic checks offline without changing result files:
+
+```sh
+pnpm eval:ablation:regrade
+pnpm eval:ablation:regrade evals/ablation/results/full-<timestamp>.json
+```
+
+With no arguments this reads all `<variant>-<timestamp>.json` reports and excludes
+judge reports. It prints original/regraded pass counts per file and changed case
+verdicts, retaining attempt numbers. Text, language, forbidden-tool, payment-mutation,
+and ordered-trajectory checks use stored `finalReply` and tool names. All other
+original gates carry forward, including persisted carts, over-stock write results,
+call status, checkout timing, and exact signed payment URLs, because reports lack
+live state, call inputs/outputs and turn indices. Original execution errors remain
+failures. Minimal style checks remain gates. These deterministic heuristics do not
+replace blind judging.
 
 Comparisons use common case IDs and retain all attempts. Token deltas include only
 unstubbed cases; total tokens are the sum of Eve's four reported token categories.
@@ -92,7 +119,12 @@ node evals/ablation/judge.ts evals/ablation/results/full-<timestamp>.json evals/
 node evals/ablation/judge.ts evals/ablation/results/full-<timestamp>.json evals/ablation/results/minimal-<timestamp>.json
 ```
 
-Each command calls the specified Claude CLI once for all matching case/attempt
+The judge resolves the executable from `CLAUDE_BIN`, then `PATH`, with
+`/home/box/.local/bin/claude` as a fallback. It uses an empty temporary working
+directory, `--setting-sources ""`, `--safe-mode`, `--tools ""`, and
+`--strict-mcp-config` to exclude CLAUDE.md, customizations and tools while keeping
+`--permission-mode plan`. These flags are supported by the installed CLI.
+Each command calls that CLI once for all matching case/attempt
 pairs. Full attempt 1 pairs with variant attempt 1; extra full attempts are counted
 as unmatched. Pair order and A/B sides are randomized. The prompt includes all user
 inputs but omits case IDs, variant names, and the unblinding key. Empty replies or

@@ -143,3 +143,36 @@ test("legacy delivered-text helper accepts replies and still validates tool deli
     ...turn, requireToolCall: () => { throw new Error("delivery failed"); },
   }), /delivery failed/);
 });
+
+test("legacy message checks require native routing only for Linq and preserve reply content locally", async () => {
+  const { isLinqTurn, requireMessage } = loadModule<{
+    isLinqTurn: (turn: unknown) => boolean;
+    requireMessage: (t: unknown, turn: unknown, options?: unknown) => Promise<string>;
+  }>("../../evals/agent/shared.ts", {
+    "eve/evals/expect": { equals: (value: unknown) => value },
+    zod: { z },
+    "@/lib/messaging/message-delivery": delivery,
+  });
+  const t = { require: async (ok: boolean) => { assert.equal(ok, true); } };
+  const local = { events: [{ type: "delivery.admitted", data: { source: { channel: "eve" } } }],
+    reply: "23", toolCalls: [], calledTool: () => { assert.fail("Native tools must not be required on Web Chat/local"); } };
+  assert.equal(isLinqTurn(local), false);
+  assert.equal(await requireMessage(t, local), "23");
+  await assert.rejects(requireMessage(t, { ...local, reply: " " }));
+  for (const channel of ["linq", "linq-shopper", "channel:linq"]) {
+    const options = { count: 1, status: "completed", input: () => true };
+    let checked = false;
+    const linq = { ...local, events: [{ type: "delivery.admitted", data: { source: { channel } } }],
+      toolCalls: [{ name: "send_message" }],
+      calledTool(name: string, actual: unknown) {
+        assert.equal(name, "send_message");
+        assert.equal(actual, options);
+        checked = true;
+      },
+      requireToolCall: () => ({ input: { kind: "message", text: "Native answer" } }),
+    };
+    assert.equal(isLinqTurn(linq), true);
+    assert.equal(await requireMessage(t, linq, options), "Native answer");
+    assert.equal(checked, true);
+  }
+});

@@ -1,7 +1,7 @@
 # Web Chat shopper cost levers
 
 Scope: `skills-evals`, after the supplied Sonnet 5.5 baseline of 24 runs.
-Binding decisions: PLAN section 3 and Opus items 7–8; the explicit task authorizes
+Binding decisions: PLAN section 3 and Opus items 7 to 8; the explicit task authorizes
 Linq-only messaging tool exposure. No live evals were run for this change.
 
 ## Implemented
@@ -15,12 +15,16 @@ Linq-only messaging tool exposure. No live evals were run for this change.
   parts and first-party cards; it has no native delivery handler for these
   tools. `agent/channels/linq-shopper.ts` consumes their settled results.
   `agent/channels/agentcard.ts` does not consume these messaging tool outputs.
+  Its update prompts and the `agentcard-buy` description now direct links into
+  the assistant reply, or `send_message.links` when that tool is available.
 - Message-style guidance retains its availability condition, names iMessage
   correctly, and explicitly uses assistant replies when the tool is absent.
 - `evals/agent/shared.ts` accepts a turn's reply when there is no send-message
   call. When a call exists, it still requires completed, valid, nonempty tool
   delivery; failed or malformed calls cannot hide behind reply text. Legacy
-  evals with explicit native-message/reaction assertions remain channel-specific.
+  conversation and shopping evals accept local reply text and URLs while retaining
+  native delivery/routing assertions on Linq. The reaction-only case skips with
+  a reason on other channels.
 - Only `catalog-search` drops `descriptionTh` and `descriptionEn` from outputs.
   Search matching still uses both descriptions. `catalog-get` and
   `catalog-compare` retain them. The default limit stays **8** (maximum 30).
@@ -51,7 +55,7 @@ The inventory is not a reconciliation of the measured 20,600-token fixed prompt.
 | Lever | Est. input tokens saved per step | Risk / recommendation | Implemented |
 | --- | ---: | --- | --- |
 | Linq-only delivery tools | ~980 on Web Chat | Low; removes an invisible delivery path. Linq unchanged. | Yes |
-| Remove descriptions from search output | ~31–47 per returned product; ~305 for eight average seed products, on later steps carrying that result | Low; use get/compare for details. Not a fixed-prompt saving. | Yes |
+| Remove descriptions from search output | ~31 to 47 per returned product; ~305 for eight average seed products, on later steps carrying that result | Low; use get/compare for details. Not a fixed-prompt saving. | Yes |
 | Remove `agentcard-buy` from catalog-only Web Chat | ~4,600 when configured | Strong next candidate, but changes external-shopping capability and existing eval expectations; review separately. | No |
 | Remove web research surface | ~510 with direct Anthropic search, or ~1,055 with gateway Exa, including browser tool when enabled | Changes supported research behavior. Browser removal may also reduce framework context; not counted here. | No |
 | Remove profile/workstream tools | ~1,700, plus variable recalled notes | Changes memory behavior; Personal Info can support address reuse. Decide intended product scope first. | No |
@@ -149,13 +153,19 @@ come from installed AI SDK tool definitions, instantiated without API calls.
   the eight-result search default, description omission/preservation, retained
   price fields, actual product-card parsing, reply fallback, and failed delivery.
 - `pnpm typecheck`: passed.
-- `pnpm test`: eight test files passed, including the new tests and existing
-  product/cart/order-card tests. Two existing DB-backed files failed:
+- `pnpm test`: 49 tests passed, including the new outcome, regrade, judge,
+  delivery and report checks. Two existing DB-backed tests failed:
   `lib/catalog/search.test.ts` and `lib/commerce/checkout.test.ts`. Confirmed with
   the documented local database URL: sandbox connections to
   `127.0.0.1:54329` fail with `EPERM`. No live evals were run.
+- Validation used a temporary launcher to omit Node's env-file flag and block
+  environment-file reads by Next/test code. `.env.local` was never opened.
+  Tests used `--test-isolation=none` to avoid sandbox subprocess restrictions.
 - `pnpm gitleaks`: passed offline against all Git history. A separate offline
   working-tree scan of `evals/ablation/results` also passed. The pre-commit hook
   additionally scans the staged patch. Existing baseline result changes are
   excluded from this commit.
-- No Thai text was added. No merge, deployment, or push was performed.
+- Outcome checks now distinguish card refusal, catalog boundaries, stock
+  alternatives, and payment instructions from keyword echoes. Offline regrading
+  uses the same checks and preserves state-dependent gates from the original run.
+- No live evals, merge, deployment, or push was performed.

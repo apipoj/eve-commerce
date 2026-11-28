@@ -6,11 +6,23 @@ import { instructionsVariant, optionalInstructions, roleForVariant } from "./var
 const role = readFileSync(new URL("../content/role/interactive.md", import.meta.url), "utf8");
 test("production, unknown, and absent variants preserve full instructions", () => {
   for (const value of [undefined, "full", "typo", "minimal", "no-shopping-guide"]) {
-    assert.equal(instructionsVariant(value, "production"), "full");
+    assert.equal(instructionsVariant(value, "production", "1"), "full");
   }
   assert.equal(instructionsVariant("typo", "test"), "full");
   assert.equal(instructionsVariant(), "full");
   assert.equal(roleForVariant(role, "full"), role);
+});
+test("reduced variants require the explicit ablation flag outside production", () => {
+  for (const value of ["minimal", "no-shopping-guide"] as const) {
+    for (const flag of [undefined, "", "0", "true"]) {
+      assert.equal(instructionsVariant(value, "test", flag), "full");
+    }
+    assert.equal(instructionsVariant(value, "test", "1"), value);
+    assert.equal(instructionsVariant(value, "development", "1"), value);
+    assert.equal(instructionsVariant(value, undefined, "1"), value);
+    assert.equal(instructionsVariant(value, "production", "1"), "full");
+  }
+  assert.equal(instructionsVariant("typo", "test", "1"), "full");
 });
 test("no-shopping-guide drops the whole section and keeps the next section", () => {
   const result = roleForVariant(role, "no-shopping-guide");

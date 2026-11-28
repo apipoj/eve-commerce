@@ -1,13 +1,45 @@
-import { spawnSync } from "node:child_process";
+import { spawnSync, type SpawnSyncOptionsWithStringEncoding, type SpawnSyncReturns } from "node:child_process";
 import { randomInt } from "node:crypto";
-import { mkdir, writeFile } from "node:fs/promises";
-import { dirname, resolve } from "node:path";
+import { accessSync, constants } from "node:fs";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { delimiter, dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { z } from "zod";
 import { readReport, type AblationReport } from "../../scripts/eval-ablation-report.ts";
 
 type Pair = { pair: string; caseId: string; attempt: number; userInput: string[]; A: string; B: string; fullSide: "A" | "B" };
 const decisionsSchema = z.array(z.object({ pair: z.string(), winner: z.enum(["A", "B", "tie"]), reason: z.string().min(1) }));
+
+export function resolveClaudeBin(env: { CLAUDE_BIN?: string; PATH?: string } = {
+  CLAUDE_BIN: process.env.CLAUDE_BIN, PATH: process.env.PATH,
+}): string {
+  // Resolve before changing cwd, including relative overrides/PATH entries.
+  if (env.CLAUDE_BIN) return resolve(env.CLAUDE_BIN);
+  for (const directory of (env.PATH ?? "").split(delimiter)) {
+    const candidate = resolve(directory, "claude");
+    try { accessSync(candidate, constants.X_OK); return candidate; } catch { /* Try the next PATH entry. */ }
+  }
+  return "/home/box/.local/bin/claude";
+}
+
+export async function runJudgeCli(prompt: string, run: (
+  binary: string, args: string[], options: SpawnSyncOptionsWithStringEncoding,
+) => SpawnSyncReturns<string> = spawnSync) {
+  const binary = resolveClaudeBin();
+  const cwd = await mkdtemp(join(tmpdir(), "eve-ablation-judge-"));
+  try {
+    // Verified with claude --help. Safe mode disables CLAUDE.md and other
+    // customizations; empty settings/tools and strict MCP add explicit bounds.
+    return run(binary, ["-p", prompt, "--model", "claude-opus-5-5", "--effort", "high",
+      "--permission-mode", "plan", "--output-format", "json", "--setting-sources", "",
+      "--safe-mode", "--tools", "", "--strict-mcp-config"], {
+      cwd, stdio: ["ignore", "pipe", "pipe"], encoding: "utf8", maxBuffer: 8 * 1024 * 1024,
+    });
+  } finally {
+    await rm(cwd, { recursive: true, force: true });
+  }
+}
 
 export function blindPairs(full: AblationReport, variant: AblationReport, random: (max: number) => number = randomInt): Pair[] {
   if (full.variant !== "full" || variant.variant === "full") throw new Error("Judge expects a full result followed by a non-full variant result.");
@@ -56,10 +88,8 @@ export async function judge(fullFile: string, variantFile: string, outputRoot = 
   ].join("\n\n");
   // One process, one batched prompt, stdin=/dev/null. No shell interpolation,
   // tools, retries, or per-pair model calls.
-  const cli = spawnSync("/home/box/.local/bin/claude", ["-p", prompt, "--model", "claude-opus-5-5", "--effort", "high", "--permission-mode", "plan", "--output-format", "json"], {
-    stdio: ["ignore", "pipe", "pipe"], encoding: "utf8", maxBuffer: 8 * 1024 * 1024,
-  });
-  if (cli.status !== 0) throw new Error(`Claude judge failed (exit ${cli.status ?? "unavailable"}); no automatic retry.`);
+  const cli = await runJudgeCli(prompt);
+  if (cli.error || cli.status !== 0) throw new Error(`Claude judge failed (${cli.error?.message ?? `exit ${cli.status ?? "unavailable"}`}); no automatic retry.`);
   const envelope = JSON.parse(cli.stdout);
   if (envelope.is_error || typeof envelope.result !== "string") throw new Error("Claude returned an error or no result.");
   const raw = JSON.parse(envelope.result.trim().replace(/^```(?:json)?\s*/u, "").replace(/\s*```$/u, ""));

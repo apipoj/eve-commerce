@@ -1,4 +1,4 @@
-import { appendFile, mkdir, readFile, readdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { EveEvalResult, EveEvalTaskResult } from "eve/evals";
@@ -116,16 +116,22 @@ export async function writeReport(report: AblationReport, outputRoot = "evals/ab
   const file = join(outputRoot, `${report.variant}-${report.timestamp}.json`);
   await writeFile(file, `${JSON.stringify(report, null, 2)}\n`);
   const markdown = join(outputRoot, "summary.md");
-  try { await readFile(markdown); } catch (error) {
+  let existing: string;
+  try { existing = await readFile(markdown, "utf8"); } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
-    await writeFile(markdown, "| Run | Variant | Case | Attempt | Result | Trajectory | Tools in order | Tool errors | Latency ms | Input | Output | Cache read | Cache write | Cost USD | Steps | Turns |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |\n");
+    existing = "| Run | Variant | Case | Attempt | Result | Trajectory | Tools in order | Tool errors | Latency ms | Input | Output | Cache read | Cache write | Cost USD | Steps | Turns |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |\n";
   }
-  await appendFile(markdown, report.cases.map((entry) => `| ${[
+  // Replace this run's rows so rebuilding a report is idempotent and can
+  // refresh verdicts without duplicating attempts or touching other runs.
+  const prefix = `| ${cell(report.timestamp)} | ${cell(report.variant)} | `;
+  const retained = existing.split("\n").filter((line) => line && !line.startsWith(prefix));
+  const rows = report.cases.map((entry) => `| ${[
     report.timestamp, report.variant, entry.caseId, entry.attempt, entry.verdict, entry.trajectoryScore,
     entry.toolCalls.join(" → "), entry.toolErrorsCount, entry.latencyMs,
     entry.usage?.inputTokens, entry.usage?.outputTokens, entry.usage?.cacheReadTokens,
     entry.usage?.cacheWriteTokens, entry.usage?.costUsd, entry.modelSteps, entry.turns,
-  ].map(cell).join(" | ")} |`).join("\n") + "\n");
+  ].map(cell).join(" | ")} |`);
+  await writeFile(markdown, [...retained, ...rows].join("\n") + "\n");
   return file;
 }
 
@@ -179,7 +185,7 @@ async function main() {
     const runIndex = args.indexOf("--run");
     const run = runIndex < 0 ? await newestRun() : args[runIndex + 1];
     if (!run) throw new Error("--run needs an Eve artifact directory.");
-    const file = await writeReport(await buildReport(run, instructionsVariant(value)));
+    const file = await writeReport(await buildReport(run, instructionsVariant(value, "development", "1")));
     console.log(`Wrote ${file}`);
   }
 }

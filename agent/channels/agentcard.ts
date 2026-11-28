@@ -275,7 +275,7 @@ function agentcardUpdatePrompt(
   { order, sessionEnded }: { order: KeptOrder; sessionEnded: boolean },
 ) {
   const tell =
-    "Tell the user in one short message. Keep any link exactly as written and put it in that send_message's links, so the message and its link go out in one call.";
+    "Tell the user in one short message. Keep any link exactly as written in your reply, or in send_message's links when available so the message and its link go out in one call.";
   // Agentcard counts a decline as a step that advances the purchase, but the
   // user's decline is a decision to stop, not something to retry for them.
   const nextStep = sessionEnded
@@ -292,7 +292,7 @@ function agentcardUpdatePrompt(
     `Message prepared for the user: ${message.text}`,
     orderLine(message, order),
     nextStep,
-    "Omit send_message.replyTo.",
+    "If send_message is available, omit its replyTo; otherwise deliver the update in your reply.",
   ]
     .filter(Boolean)
     .join("\n\n");

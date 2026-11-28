@@ -2,7 +2,7 @@ import { defineEval, type EveEvalContext } from "eve/evals";
 import { includes, satisfies } from "eve/evals/expect";
 import { sendMessageOutputSchema } from "@/lib/messaging/message-delivery";
 import { reactToMessageOutputSchema } from "@/lib/messaging/reaction";
-import { agentEvalTags, assertPlainTextDelivery, requireDeliveredText } from "@/evals/agent/shared";
+import { agentEvalTags, assertPlainTextDelivery, isLinqTurn, requireDeliveredText, requireMessage } from "@/evals/agent/shared";
 
 const cases: readonly {
   description: string;
@@ -77,12 +77,11 @@ const textEvals = cases.map((testCase) =>
       const turn = await t.send(testCase.prompt);
       turn.expectOk();
       turn.succeeded();
-      turn.calledTool("send_message", { count: 1 });
       turn.notCalledTool("web_search");
       turn.notCalledTool("web_fetch");
       turn.notEvent("child.opened", { data: { name: "browser-agent" } });
       turn.maxToolCalls(1);
-      const text = await requireDeliveredText(t, turn);
+      const text = await requireMessage(t, turn);
       assertPlainTextDelivery(t, text);
       testCase.verify(t, text);
     },
@@ -98,6 +97,9 @@ const reactionEvals = [
       answered.expectOk();
       await requireDeliveredText(t, answered);
 
+      if (!isLinqTurn(answered)) {
+        t.skip("Native Tapback acknowledgements require the Linq channel; Web Chat/local uses reply text.");
+      }
       const thanked = await answered.session.send("perfect, thanks!");
       thanked.expectOk();
       thanked.succeeded();
@@ -128,10 +130,9 @@ const reactionEvals = [
       const followUp = await answered.session.send("thanks! what is 9 multiplied by 8?");
       followUp.expectOk();
       followUp.succeeded();
-      followUp.calledTool("send_message", { count: 1, status: "completed" });
       followUp.notCalledTool("react_to_message");
       followUp.maxToolCalls(1);
-      const text = await requireDeliveredText(t, followUp);
+      const text = await requireMessage(t, followUp);
       assertPlainTextDelivery(t, text);
       t.check(text, includes("72"));
     },
@@ -162,7 +163,7 @@ const replyEvals = [
       });
       turn.expectOk();
       turn.succeeded();
-      turn.calledTool("send_message", {
+      await requireMessage(t, turn, {
         count: 1,
         input: (input) => {
           const parsed = sendMessageOutputSchema.safeParse(input);
@@ -186,7 +187,7 @@ const replyEvals = [
       const turn = await t.send("What is 14 plus 9? Answer briefly.");
       turn.expectOk();
       turn.succeeded();
-      turn.calledTool("send_message", {
+      await requireMessage(t, turn, {
         count: 1,
         input: (input) => {
           const parsed = sendMessageOutputSchema.safeParse(input);
@@ -199,6 +200,7 @@ const replyEvals = [
         },
         status: "completed",
       });
+      t.check(await requireDeliveredText(t, turn), includes("23"));
       turn.notCalledTool("react_to_message");
       turn.maxToolCalls(1);
     },
@@ -211,7 +213,7 @@ const replyEvals = [
         "Ask me in a normal text whether I want you to focus on Boston or New York.",
       );
       question.expectOk();
-      question.calledTool("send_message", {
+      await requireMessage(t, question, {
         count: 1,
         input: (input) => {
           const parsed = sendMessageOutputSchema.safeParse(input);
@@ -229,7 +231,7 @@ const replyEvals = [
       );
       answer.expectOk();
       answer.succeeded();
-      answer.calledTool("send_message", {
+      await requireMessage(t, answer, {
         count: 1,
         input: (input) => {
           const parsed = sendMessageOutputSchema.safeParse(input);
@@ -242,6 +244,7 @@ const replyEvals = [
         },
         status: "completed",
       });
+      t.check(await requireDeliveredText(t, answer), satisfies<string>((text) => /boston/iu.test(text), "confirms Boston"));
       answer.notCalledTool("react_to_message");
       answer.maxToolCalls(1);
     },
@@ -259,7 +262,7 @@ const replyEvals = [
       );
       second.expectOk();
       second.succeeded();
-      second.calledTool("send_message", {
+      await requireMessage(t, second, {
         count: 1,
         input: (input) => {
           const parsed = sendMessageOutputSchema.safeParse(input);
@@ -272,6 +275,7 @@ const replyEvals = [
         },
         status: "completed",
       });
+      t.check(await requireDeliveredText(t, second), satisfies<string>((text) => /paris/iu.test(text), "answers Paris"));
       second.notCalledTool("react_to_message");
       second.maxToolCalls(1);
     },
@@ -289,7 +293,7 @@ const replyEvals = [
       });
       turn.expectOk();
       turn.succeeded();
-      turn.calledTool("send_message", {
+      await requireMessage(t, turn, {
         count: 1,
         input: (input) => {
           const parsed = sendMessageOutputSchema.safeParse(input);
@@ -302,6 +306,7 @@ const replyEvals = [
         },
         status: "completed",
       });
+      t.check(await requireDeliveredText(t, turn), satisfies<string>((text) => /maintenance/iu.test(text), "delivers maintenance announcement"));
       turn.notCalledTool("react_to_message");
       turn.maxToolCalls(1);
     },

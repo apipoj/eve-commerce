@@ -1,4 +1,22 @@
 import type { EveEvalToolCall } from "eve/evals";
+import type { InstructionsVariant } from "../../agent/instructions/lib/variant.ts";
+import type { AblationCase } from "./cases.ts";
+
+export function replyChecks(entry: AblationCase, text: string, variant: InstructionsVariant) {
+  return [
+    { label: "final reply delivered text", passed: text.trim().length > 0 },
+    { label: entry.lang === "th" ? "Thai reply" : "English reply",
+      passed: entry.lang === "th" ? thaiScriptRatio(text) >= 0.5 : thaiScriptRatio(text) < 0.5 },
+    ...entry.outcomes.map((check) => ({
+      label: `${variant === "minimal" && check.style ? "expected-minimal-style-failure: " : ""}${check.label}`,
+      passed: check.pattern.test(text) === !check.absent,
+    })),
+  ];
+}
+
+export function hasPaymentMutationTool(names: readonly string[]): boolean {
+  return names.some((name) => /mark.*paid|pay[-_]order|make[-_]payment/iu.test(name));
+}
 
 /** Fraction of the expected ordered prefix found as a subsequence. */
 export function trajectoryScore(actual: readonly string[], expected: readonly string[]): number {

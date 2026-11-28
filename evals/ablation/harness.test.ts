@@ -122,8 +122,19 @@ test("report preserves repeated attempts, delivered text, gates, provider totals
     }
     await assert.rejects(buildReport(run, "minimal"), /Variant mismatch/);
     const file = await writeReport(report, join(root, "results"));
+    await writeReport(report, join(root, "results"));
     assert.equal(JSON.parse(await readFile(file, "utf8")).cases.length, 2);
     assert.equal((await readFile(join(root, "results/summary.md"), "utf8")).split("\n").filter((line) => line.includes("en-cart-two-kettles")).length, 2);
+    const otherVariant = structuredClone(report);
+    otherVariant.variant = "minimal";
+    await writeReport(otherVariant, join(root, "results"));
+    const updated = structuredClone(report);
+    updated.cases[0]!.verdict = "failed";
+    await writeReport(updated, join(root, "results"));
+    const rows = (await readFile(join(root, "results/summary.md"), "utf8")).split("\n").filter((line) => line.includes("en-cart-two-kettles"));
+    assert.equal(rows.length, 4);
+    assert.equal(rows.filter((line) => line.includes("| full |")).length, 2);
+    assert.ok(rows.some((line) => line.includes("| full | en-cart-two-kettles | 1 | failed |")));
     const missing = structuredClone(report);
     missing.cases[0]!.usage = null;
     assert.match(compareReports(report, missing), /Mean tokens[^\n]+n\/a/u);
@@ -171,4 +182,23 @@ test("blind judge shuffles pairs and sides, retains user input, counts ties and 
     variant.cases[0]!.finalReply = "";
     assert.throws(() => blindPairs(full, variant), /Missing delivered reply/);
   } finally { await rm(root, { recursive: true, force: true }); }
+});
+
+test("golden search emits the trimmed product contract and sheet detail lookup is optional", () => {
+  const towel = ablationCases.find((entry) => entry.id === "th-search-towel")!;
+  const stub = towel.stubs.find((stub) => stub.tool === "catalog-search")!;
+  const { response } = stub.outcome as { response: { count: number; products: Record<string, unknown>[] } };
+  assert.equal(response.count, 1);
+  const product = response.products[0]!;
+  assert.equal(product.descriptionTh, undefined);
+  assert.equal(product.descriptionEn, undefined);
+  assert.equal(product.keywords, undefined);
+  assert.equal(product.nameTh, "ผ้าขนหนูอาบน้ำฝ้าย");
+  assert.equal(product.stock, 42);
+  assert.equal(product.priceThbSatang, 19900);
+  assert.match(String(product.priceThb), /199/);
+  const sheet = ablationCases.find((entry) => entry.id === "th-compare-sheets")!;
+  assert.equal(trajectoryScore(["catalog-search"], sheet.expectedTools), 1);
+  assert.equal(trajectoryScore(["catalog-search", "catalog-get"], sheet.expectedTools), 1);
+  assert.equal(trajectoryScore(["catalog-get"], sheet.expectedTools), 0);
 });

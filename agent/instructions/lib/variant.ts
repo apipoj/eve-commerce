@@ -1,8 +1,8 @@
 export type InstructionsVariant = "full" | "no-shopping-guide" | "minimal";
 
 /** Deliberately takes values, rather than reading process.env, for offline tests. */
-export function instructionsVariant(value?: string, nodeEnv?: string): InstructionsVariant {
-  if (nodeEnv === "production") return "full";
+export function instructionsVariant(value?: string, nodeEnv?: string, ablation?: string): InstructionsVariant {
+  if (nodeEnv === "production" || ablation !== "1") return "full";
   return value === "minimal" || value === "no-shopping-guide" ? value : "full";
 }
 

@@ -18,7 +18,8 @@ async function main() {
     else if (arg === "--tag") forwarded.push(arg, next);
     else throw new Error("Usage: pnpm eval:ablation [--variant full|no-shopping-guide|minimal] [--repeat N] [--tag T]");
   }
-  const variant = instructionsVariant(value);
+  // This wrapper explicitly enables the guarded non-production ablation run.
+  const variant = instructionsVariant(value, "development", "1");
   const localDatabaseUrl = "postgresql://postgres:postgres@127.0.0.1:54329/eve_commerce";
   const unreachable = "http://127.0.0.1:9";
   const env: NodeJS.ProcessEnv = {
