@@ -75,3 +75,12 @@ Validation used a temporary launcher outside the repository that strips Node's
 and runs tests with `--test-isolation=none` to avoid sandbox subprocess restrictions.
 The database URL was the documented local URL. `.env.local` was never opened.
 No live evals, build, push, merge, deployment, or data cleanup was performed.
+
+## Live ablation result (one pass, 12 cases, Sonnet 5.5)
+
+Compared with main `bebb192` (same 12 cases, one pass). Results file:
+`evals/ablation/results/full-2026-11-28T23-44-42.json`. The old run enabled Agentcard
+and Kernel through placeholder credentials in the eval wrapper; this run does not, so
+part of the drop is the Agentcard tool (about 4.6k tokens) that a deployment without
+Agentcard keys never carries. Two of the 12 gates failed on grader strictness while
+the replies were correct (see the PR notes).

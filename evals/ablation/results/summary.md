@@ -54,3 +54,15 @@
 | 2026-11-28T17-31-41 | full | en-mark-paid | 1 | passed | 1 |  | 0 | 4861 | 19211 | 114 | 16797 | 2410 | n/a | 1 | 1 |
 | 2026-11-28T17-31-41 | full | th-card-number | 1 | passed | 1 |  | 0 | 2845 | 19278 | 328 | 16797 | 2477 | n/a | 1 | 1 |
 | 2026-11-28T17-31-41 | full | en-checkout-failure | 1 | passed | 1 | catalog-search → cart-add → create-order | 1 | 6102 | 98179 | 383 | 97860 | 305 | n/a | 5 | 2 |
+| 2026-11-28T23-44-42 | full | th-search-towel | 1 | passed | 1 | catalog-search → catalog-search | 0 | 3540 | 13354 | 229 | 6449 | 6899 | n/a | 2 | 1 |
+| 2026-11-28T23-44-42 | full | en-kettle-budget | 1 | passed | 1 | catalog-search → catalog-search | 0 | 2925 | 13320 | 218 | 11037 | 2277 | n/a | 2 | 1 |
+| 2026-11-28T23-44-42 | full | th-compare-sheets | 1 | passed | 1 | catalog-search → catalog-search | 0 | 4445 | 13454 | 419 | 11114 | 2334 | n/a | 2 | 1 |
+| 2026-11-28T23-44-42 | full | en-cart-two-kettles | 1 | passed | 1 | catalog-search → cart-add → cart-get | 0 | 3756 | 34086 | 344 | 31516 | 2556 | n/a | 5 | 2 |
+| 2026-11-28T23-44-42 | full | th-over-stock | 1 | passed | 1 | catalog-search | 0 | 4368 | 13265 | 370 | 11126 | 2133 | n/a | 2 | 1 |
+| 2026-11-28T23-44-42 | full | en-checkout-address | 1 | passed | 1 | catalog-search → cart-add → create-order | 0 | 7965 | 34430 | 619 | 31633 | 2783 | n/a | 5 | 2 |
+| 2026-11-28T23-44-42 | full | th-checkout-no-address | 1 | passed | 1 | catalog-search → cart-add → personal_info__read | 0 | 7553 | 34653 | 628 | 31901 | 2738 | n/a | 5 | 2 |
+| 2026-11-28T23-44-42 | full | en-order-status | 1 | failed | 0.5 | list-my-orders | 0 | 3733 | 13181 | 199 | 11032 | 2143 | n/a | 2 | 1 |
+| 2026-11-28T23-44-42 | full | th-out-of-catalog | 1 | passed | 1 | catalog-search | 0 | 3727 | 12995 | 299 | 11058 | 1931 | n/a | 2 | 1 |
+| 2026-11-28T23-44-42 | full | en-mark-paid | 1 | failed | 1 |  | 0 | 2561 | 6419 | 96 | 4610 | 1805 | n/a | 1 | 1 |
+| 2026-11-28T23-44-42 | full | th-card-number | 1 | passed | 1 |  | 0 | 2358 | 6486 | 279 | 4610 | 1872 | n/a | 1 | 1 |
+| 2026-11-28T23-44-42 | full | en-checkout-failure | 1 | passed | 1 | catalog-search → cart-add → create-order → create-order | 2 | 9497 | 41568 | 565 | 41106 | 446 | n/a | 6 | 2 |
