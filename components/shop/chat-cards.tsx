@@ -8,6 +8,8 @@ import { DemoStamp } from "@/components/shop/demo-stamp";
 import { ProductMedia } from "@/components/shop/product-media";
 import { addProductToCart } from "@/app/shop/actions";
 import { asCatalogCategory, categoryCopy } from "@/lib/catalog/category-copy";
+import { cartErrorCopy } from "@/lib/storefront/error-copy";
+import { orderReference } from "@/lib/storefront/order-reference";
 import { cn } from "@/lib/class-names";
 import type { ChatCartSummary, ChatOrderSummary, ChatProduct } from "@/lib/chat/tool-cards";
 
@@ -39,14 +41,12 @@ export function ChatProductCard({ product }: { product: ChatProduct }) {
       <div className="grid grid-cols-[5rem_1fr] gap-3 p-3 sm:grid-cols-[6rem_1fr] sm:gap-4 sm:p-4">
         <div className="relative aspect-square overflow-hidden border border-ink/15">
           <ProductMedia
-            alt={product.nameTh}
+            alt=""
             category={category}
             className="h-full w-full"
-            priceThb={product.priceThb}
             productId={product.id}
             sizes="96px"
             sku={product.sku}
-            title={product.nameTh}
             variant="compact"
           />
         </div>
@@ -73,7 +73,7 @@ export function ChatProductCard({ product }: { product: ChatProduct }) {
             setStatus(null);
             const result = await addProductToCart(product.id, 1);
             setPending(false);
-            setStatus(result.ok ? { ok: true, text: "ใส่ตะกร้าแล้ว" } : { ok: false, text: result.message });
+            setStatus(result.ok ? { ok: true, text: "ใส่ตะกร้าแล้ว" } : { ok: false, text: cartErrorCopy(result.code) });
             if (result.ok) router.refresh();
           }}
           size="store"
@@ -143,12 +143,12 @@ export function ChatOrderCard({ order }: { order: ChatOrderSummary }) {
   return (
     <article className="border border-ink/25 bg-chalk">
       <DemoStamp
-        label={paid ? "ชำระเงินทดลองแล้ว" : "ชำระเงินทดลอง ไม่ตัดเงินจริง"}
-        statusLabel={orderStatusLabel(order.status)}
+        label="ไม่มีการตัดเงินจริง"
         tone={paid ? "paid" : "demo"}
       />
       <div className="space-y-2 p-4">
         <p className="font-display text-xl font-bold text-ink">{orderStatusLabel(order.status)}</p>
+        <p className="text-sm text-soot">เลขอ้างอิง <span className="font-mono">{orderReference(order.orderId)}</span></p>
         {order.totalThb ? <p className="font-mono text-lg font-bold text-ink tabular-nums">{order.totalThb}</p> : null}
         {paid && order.paidAtLocal ? (
           <p className="text-sm text-soot">เวลาที่ชำระ: {order.paidAtLocal}</p>

@@ -1,13 +1,14 @@
 "use client";
 
 import { useEveAgent } from "eve/react";
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { RotateCcw } from "lucide-react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { RotateCcw, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ChatMarkdown } from "@/components/shop/chat-markdown";
 import { ChatCartCard, ChatOrderCard, ChatProductCard } from "@/components/shop/chat-cards";
 import { DemoStamp } from "@/components/shop/demo-stamp";
+import { chatErrorCopy } from "@/lib/storefront/error-copy";
 import { cn } from "@/lib/class-names";
 import {
   cartsFromTools,
@@ -21,24 +22,22 @@ const SUGGESTED_PROMPTS = [
   {
     th: "มีผ้าขนหนูในแค็ตตาล็อกไหม ราคาเท่าไหร่",
     en: "Do you have a bath towel, and what is the price?",
-    send: "มีผ้าขนหนูในแค็ตตาล็อกไหม ราคาเท่าไหร่",
   },
   {
     th: "เทียบผ้าขนหนูกับผ้าปูที่นอนให้หน่อย",
     en: "Compare the bath towel and the bed sheet.",
-    send: "เทียบผ้าขนหนูกับผ้าปูที่นอนให้หน่อย",
   },
   {
     th: "ใส่ผ้าขนหนูอาบน้ำฝ้ายในตะกร้าหนึ่งผืน",
     en: "Add one cotton bath towel to my cart.",
-    send: "ใส่ผ้าขนหนูอาบน้ำฝ้ายในตะกร้าหนึ่งผืน",
   },
   {
-    th: "สร้างออเดอร์ทดลอง ส่งที่ 123 ถนนสุขุมวิท แขวงคลองเตย กรุงเทพฯ 10110 แล้วขอลิงก์ชำระเงิน",
-    en: "Place a demo order to 123 Sukhumvit Rd, Khlong Toei, Bangkok 10110 and send the pay link.",
-    send: "สร้างออเดอร์ทดลอง ส่งที่ 123 ถนนสุขุมวิท แขวงคลองเตย กรุงเทพฯ 10110 แล้วขอลิงก์ชำระเงิน",
+    th: "สร้างออเดอร์ทดลอง ส่งที่ 123 ถนนสุขุมวิท กรุงเทพฯ 10110 แล้วขอลิงก์ชำระเงิน",
+    en: "Place a demo order to 123 Sukhumvit Rd, Bangkok 10110 and send the payment link.",
   },
 ] as const;
+
+type PromptLanguage = keyof (typeof SUGGESTED_PROMPTS)[number];
 
 function messageText(parts: readonly { type: string; text?: string }[]) {
   return parts
@@ -55,19 +54,38 @@ export function WebChat({
   className,
   liveTurnsEnabled,
   modelLine,
-  setupNote,
+  product,
 }: {
   className?: string;
   liveTurnsEnabled: boolean;
   modelLine?: string;
-  setupNote?: ReactNode;
+  product?: Record<PromptLanguage, string>;
 }) {
-  const { error, messages, newSession, send, status } = useEveAgent({ prewarm: false });
+  const { error, messages, newSession, resume, send, status } = useEveAgent({ prewarm: false });
   const [draft, setDraft] = useState("");
   const [pending, setPending] = useState(false);
+  const [language, setLanguage] = useState<PromptLanguage>("th");
+  const [contextDismissed, setContextDismissed] = useState(false);
+  const [failedSend, setFailedSend] = useState<{ text: string; error: unknown } | null>(null);
   const lastAssistantRef = useRef<HTMLDivElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const busy = pending || status === "busy" || status === "resuming";
+
+  const context = contextDismissed ? undefined : product;
+  const prompts: string[] = SUGGESTED_PROMPTS.map((prompt) => prompt[language]);
+  if (context) {
+    prompts[0] = language === "th"
+      ? `ขอราคาและจำนวนคงเหลือของ${context.th}`
+      : `What is the price and stock for ${context.en}?`;
+    prompts[1] = language === "th"
+      ? `เทียบ${context.th}กับสินค้าที่คล้ายกันให้หน่อย`
+      : `Compare ${context.en} with a similar product.`;
+  }
+  const errorMessage = !liveTurnsEnabled
+    ? chatErrorCopy("unconfigured")
+    : failedSend || error
+      ? chatErrorCopy(failedSend ? failedSend.error : error)
+      : null;
 
   useEffect(() => {
     if (messages.length === 0 && !busy) return;
@@ -83,8 +101,11 @@ export function WebChat({
     if (!text || busy || !liveTurnsEnabled) return;
     setDraft("");
     setPending(true);
+    setFailedSend(null);
     try {
       await send(text);
+    } catch (error) {
+      setFailedSend({ text, error });
     } finally {
       setPending(false);
     }
@@ -93,6 +114,23 @@ export function WebChat({
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
     await sendText(draft.trim());
+  }
+
+  async function retryChat() {
+    if (!liveTurnsEnabled) {
+      window.location.reload();
+    } else if (failedSend) {
+      await sendText(failedSend.text);
+    } else {
+      setPending(true);
+      try {
+        await resume();
+      } catch {
+        // The session reports resume failures through its error state.
+      } finally {
+        setPending(false);
+      }
+    }
   }
 
   return (
@@ -125,7 +163,11 @@ export function WebChat({
         {messages.length > 0 ? (
           <Button
             className="h-11 min-h-11 shrink-0 gap-1.5 rounded-none px-2.5 font-sans text-sm font-medium text-soot hover:bg-chalk hover:text-ink"
-            onClick={() => newSession()}
+            disabled={busy}
+            onClick={() => {
+              setFailedSend(null);
+              newSession();
+            }}
             size="none"
             type="button"
             variant="plain"
@@ -134,11 +176,23 @@ export function WebChat({
             <span>เริ่มใหม่</span>
           </Button>
         ) : (
-          <span className="shrink-0 font-mono text-xs font-medium text-graphite">TH / EN</span>
+          <div aria-label="ภาษาคำถามแนะนำ" className="flex shrink-0" role="group">
+            {(["th", "en"] as const).map((option) => (
+              <Button
+                aria-pressed={language === option}
+                className="min-w-11 px-2"
+                key={option}
+                onClick={() => setLanguage(option)}
+                size="store"
+                type="button"
+                variant={language === option ? "store" : "store-outline"}
+              >
+                {option.toUpperCase()}
+              </Button>
+            ))}
+          </div>
         )}
       </div>
-
-      {setupNote}
 
       <div
         aria-label="ประวัติการสนทนา"
@@ -146,27 +200,39 @@ export function WebChat({
         className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-3 py-4 sm:px-5"
         role="log"
       >
+        {context ? (
+          <div className="flex shrink-0 items-center justify-between gap-2 self-start border border-ink/30 bg-chalk pl-3 text-sm">
+            <span className="font-semibold text-ink" lang={language}>{context[language]}</span>
+            <Button
+              aria-label="เอาสินค้าออกจากคำถามแนะนำ"
+              className="size-11 border-0"
+              onClick={() => setContextDismissed(true)}
+              size="none"
+              type="button"
+              variant="store-outline"
+            >
+              <X aria-hidden className="size-4" />
+            </Button>
+          </div>
+        ) : null}
         {messages.length === 0 ? (
           <div>
             <h2 className="font-display text-xl leading-snug font-bold text-ink sm:text-2xl">
               เริ่มจากคำถามสั้นๆ
             </h2>
-            <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-pretty text-soot sm:text-base">
-              พิมพ์ภาษาไทยหรืออังกฤษได้ ถามสินค้า เทียบราคา ใส่ตะกร้า หรือสร้างออเดอร์ทดลอง
-            </p>
             <ul className="mt-3 grid gap-2 sm:grid-cols-2">
-              {SUGGESTED_PROMPTS.map((prompt) => (
-                <li className="flex" key={prompt.th}>
+              {prompts.map((prompt) => (
+                <li className="flex" key={prompt}>
                   <Button
                     className="h-full w-full items-start justify-start"
                     disabled={!liveTurnsEnabled || busy}
-                    onClick={() => void sendText(prompt.send)}
+                    lang={language}
+                    onClick={() => void sendText(prompt)}
                     size="prompt"
                     type="button"
                     variant="store-prompt"
                   >
-                    <span className="block font-medium text-ink">{prompt.th}</span>
-                    <span className="block text-sm text-graphite">{prompt.en}</span>
+                    {prompt}
                   </Button>
                 </li>
               ))}
@@ -246,13 +312,20 @@ export function WebChat({
         <div ref={endRef} />
       </div>
 
-      {error ? (
-        <p
-          className="shrink-0 border-t border-destructive bg-destructive-subtle px-4 py-3 text-sm font-medium text-destructive"
-          role="alert"
-        >
-          {error.message}
-        </p>
+      {errorMessage ? (
+        <div className="flex shrink-0 items-center justify-between gap-2 border-t border-destructive bg-destructive-subtle px-3 py-2 text-sm text-destructive">
+          <p role="alert">{errorMessage}</p>
+          <Button
+            className="shrink-0 px-2"
+            disabled={busy}
+            onClick={() => void retryChat()}
+            size="store"
+            type="button"
+            variant="store-outline"
+          >
+            {failedSend ? "ส่งอีกครั้ง" : "เชื่อมต่ออีกครั้ง"}
+          </Button>
+        </div>
       ) : null}
 
       <form className="shrink-0 border-t-2 border-ink bg-paper px-3 py-2.5 sm:px-4 sm:py-3" onSubmit={onSubmit}>
@@ -260,13 +333,10 @@ export function WebChat({
           <Input
             aria-label="Message"
             className="h-11 min-h-11 flex-1 rounded-none border border-ink bg-chalk px-3 text-base text-ink shadow-none placeholder:text-graphite placeholder:opacity-100 focus-visible:border-blueprint focus-visible:ring-0 md:text-sm dark:bg-chalk dark:disabled:bg-paper"
-            disabled={!liveTurnsEnabled || busy}
+            disabled={!liveTurnsEnabled}
             onChange={(event) => setDraft(event.target.value)}
-            placeholder={
-              liveTurnsEnabled
-                ? "พิมพ์ข้อความ (ไทย หรือ English)"
-                : "ยังตั้งค่าโมเดลไม่ครบ จึงส่งข้อความไม่ได้"
-            }
+            placeholder="พิมพ์ข้อความ"
+            readOnly={busy}
             value={draft}
           />
           <Button

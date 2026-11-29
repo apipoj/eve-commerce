@@ -1,9 +1,11 @@
 import Link from "next/link";
-import { ArrowLeft, Check, MessageSquare } from "lucide-react";
+import { ArrowLeft, Check } from "lucide-react";
 import { DemoStamp } from "@/components/shop/demo-stamp";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { formatThb } from "@/lib/catalog/money";
 import { appCheckout } from "@/lib/commerce/app-checkout";
+import { paymentErrorCopy } from "@/lib/storefront/error-copy";
+import { orderReference } from "@/lib/storefront/order-reference";
 import { cn } from "@/lib/class-names";
 import { markDemoPaymentPaid } from "../actions";
 
@@ -26,14 +28,14 @@ export default async function PayPage({ params }: { params: Promise<{ token: str
               ลิงก์ชำระเงินใช้ไม่ได้
             </h1>
             <p className="mx-auto mt-3 max-w-md text-sm leading-relaxed text-soot sm:text-base">
-              {result.message}
+              {paymentErrorCopy(result.code)}
             </p>
             <div className="mt-6 flex flex-wrap justify-center gap-3">
               <Link className={cn(buttonVariants({ variant: "store", size: "store" }))} href="/shop">
                 กลับไปหน้าร้าน
               </Link>
-              <Link className={cn(buttonVariants({ variant: "store-outline", size: "store" }))} href="/cart">
-                ไปที่ตะกร้า
+              <Link className={cn(buttonVariants({ variant: "store-outline", size: "store" }))} href="/chat">
+                ขอลิงก์ในแชท
               </Link>
             </div>
           </div>
@@ -46,24 +48,19 @@ export default async function PayPage({ params }: { params: Promise<{ token: str
   const paid = order.status === "paid";
 
   return (
-    <section className="mx-auto max-w-2xl px-3 pt-5 pb-12 sm:px-6 sm:pt-8">
+    <section className="mx-auto max-w-2xl px-3 pt-5 pb-5 sm:px-6 sm:pt-8 sm:pb-12">
       <div className="mb-5 flex flex-wrap items-baseline justify-between gap-2">
         <h1 className="font-display text-2xl leading-tight font-bold tracking-tight text-ink sm:text-3xl">
-          {paid ? "ใบยืนยันชำระเงินทดลอง" : "ใบแจ้งชำระเงินทดลอง"}
+          {paid ? "ชำระเงินทดลองสำเร็จแล้ว" : "ใบแจ้งชำระเงินทดลอง"}
         </h1>
         <span className="text-sm font-medium text-soot">
-          {order.items.length} รายการ
+          เลขอ้างอิง <span className="font-mono font-semibold text-ink">{orderReference(order.id)}</span>
         </span>
       </div>
 
       <div className="border border-ink/30 bg-chalk">
         <DemoStamp
-          label={
-            paid
-              ? "ชำระเงินทดลองแล้ว ไม่มีการตัดเงินจริง"
-              : "หน้านี้เป็นแบบทดลอง ไม่รับเลขบัตรและไม่ตัดเงินจริง"
-          }
-          statusLabel={paid ? "ชำระแล้ว" : "รอชำระเงิน"}
+          label="ไม่มีการตัดเงินจริง"
           tone={paid ? "paid" : "demo"}
         />
 
@@ -85,38 +82,27 @@ export default async function PayPage({ params }: { params: Promise<{ token: str
         </ul>
 
         <div className="flex items-baseline justify-between border-y border-dashed border-ink/25 bg-paper px-4 py-4 sm:px-6">
-          <span className="store-label text-soot">{paid ? "ยอดที่ชำระแล้ว" : "ยอดที่ต้องชำระ"}</span>
+          <span className="store-label text-soot">ยอดรวมสุทธิ</span>
           <span className="font-mono text-2xl font-bold text-ink tabular-nums">
             {formatThb(order.totalThbSatang)}
           </span>
         </div>
 
         <div className="border-b border-dashed border-ink/20 px-4 py-4 text-sm sm:px-6">
-          <p className="store-label text-graphite">ที่อยู่จัดส่ง (Ship to)</p>
+          <p className="store-label text-graphite">ที่อยู่จัดส่ง</p>
           <p className="mt-1 text-base text-ink">{order.deliveryAddress}</p>
         </div>
 
         {paid ? (
-          <div className="px-4 py-8 text-center sm:px-6">
-            <div className="mx-auto mb-3 flex size-12 items-center justify-center bg-blueprint text-paper">
-              <Check aria-hidden className="size-6" strokeWidth={2.5} />
-            </div>
-            <p className="font-display text-2xl font-bold text-ink sm:text-3xl">
-              ชำระเงินทดลองสำเร็จแล้ว
+          <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6">
+            <p className="flex items-center gap-2 text-sm font-medium text-blueprint">
+              <Check aria-hidden className="size-5" />
+              สิ้นสุดใบเสร็จทดลอง
             </p>
-            <p className="mt-2 text-sm text-soot sm:text-base">
-              This demo order is marked paid. ไม่มีการเรียกเก็บเงินจริง
-            </p>
-            <div className="mt-6 flex flex-wrap justify-center gap-3">
-              <Link className={cn(buttonVariants({ variant: "store", size: "store" }))} href="/chat">
-                <MessageSquare aria-hidden className="size-4" />
-                <span>เช็คสถานะในแชทเว็บ</span>
-              </Link>
-              <Link className={cn(buttonVariants({ variant: "store-outline", size: "store" }))} href="/shop">
-                <ArrowLeft aria-hidden className="size-4" />
-                <span>กลับไปหน้าร้าน</span>
-              </Link>
-            </div>
+            <Link className={buttonVariants({ variant: "store-outline", size: "store" })} href="/shop">
+              <ArrowLeft aria-hidden className="size-4" />
+              กลับไปหน้าร้าน
+            </Link>
           </div>
         ) : (
           <form

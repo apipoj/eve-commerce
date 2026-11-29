@@ -3,7 +3,6 @@ import { MessageSquare } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { ProductMedia } from "@/components/shop/product-media";
 import { formatThb } from "@/lib/catalog/money";
-import { productImageSrc } from "@/lib/catalog/product-images";
 import { asCatalogCategory, categoryCopy, categoryList } from "@/lib/catalog/category-copy";
 import { catalogCategories, type CatalogCategory } from "@/lib/catalog/seed-data";
 import { searchProducts } from "@/lib/catalog/store";
@@ -13,6 +12,8 @@ export const metadata = {
   title: "Shop",
   description: "Browse a demo catalog of general goods in Thai and English, priced in THB.",
 };
+
+const PAGE_SIZE = 12;
 
 type SortKey = "default" | "price-asc" | "price-desc";
 
@@ -29,15 +30,18 @@ function shopHref({
   category,
   query,
   sort,
+  limit,
 }: {
   category?: string;
   query?: string;
   sort?: SortKey;
+  limit?: number;
 }) {
   const params = new URLSearchParams();
   if (category) params.set("category", category);
   if (query) params.set("q", query);
   if (sort && sort !== "default") params.set("sort", sort);
+  if (limit) params.set("limit", String(limit));
   const qs = params.toString();
   return qs ? `/shop?${qs}` : "/shop";
 }
@@ -45,7 +49,7 @@ function shopHref({
 export default async function ShopPage({
   searchParams,
 }: {
-  searchParams: Promise<{ category?: string; q?: string; sort?: string }>;
+  searchParams: Promise<{ category?: string; q?: string; sort?: string; limit?: string }>;
 }) {
   const params = await searchParams;
   const query = params.q?.trim() ?? "";
@@ -56,12 +60,16 @@ export default async function ShopPage({
     query,
   });
 
-  const items = [...rawItems].sort((a, b) => {
+  const sortedItems = [...rawItems].sort((a, b) => {
     if (sort === "price-asc") return a.priceThbSatang - b.priceThbSatang;
     if (sort === "price-desc") return b.priceThbSatang - a.priceThbSatang;
     return 0;
   });
 
+  const requestedLimit = Number(params.limit);
+  const limit = Number.isSafeInteger(requestedLimit) ? Math.max(PAGE_SIZE, requestedLimit) : PAGE_SIZE;
+  const items = sortedItems.slice(0, limit);
+  const nextProduct = sortedItems[items.length];
   const departments = categoryList();
   const hasFilter = Boolean(category || query || sort !== "default");
 
@@ -85,14 +93,14 @@ export default async function ShopPage({
 
         <div className="flex flex-wrap items-center gap-3">
           <span className="text-sm font-medium text-soot">
-            แสดง <strong className="font-mono font-bold text-ink tabular-nums">{items.length}</strong> รายการ
+            แสดง <strong className="font-mono font-bold text-ink tabular-nums">{items.length}</strong> จาก {sortedItems.length} รายการ
           </span>
           <Link
-            className={cn(buttonVariants({ variant: "store-outline", size: "store" }), "hidden sm:inline-flex")}
+            className={buttonVariants({ variant: "store-outline", size: "store" })}
             href="/chat"
           >
             <MessageSquare aria-hidden className="size-4" />
-            <span>ถามร้านในแชทเว็บ</span>
+            <span>ถามร้านในแชท</span>
           </Link>
         </div>
       </section>
@@ -188,9 +196,6 @@ export default async function ShopPage({
               <Link className={cn(buttonVariants({ variant: "store", size: "store" }))} href="/shop">
                 ดูสินค้าทั้งหมด
               </Link>
-              <Link className={cn(buttonVariants({ variant: "store-outline", size: "store" }))} href="/chat">
-                ถามร้านในแชทเว็บ
-              </Link>
             </div>
           </div>
         ) : (
@@ -198,52 +203,40 @@ export default async function ShopPage({
             {items.map((product) => {
               const cat = asCatalogCategory(product.category);
               const catCopy = categoryCopy[cat];
-              const hasPhoto = Boolean(productImageSrc(product.id));
               const priceThb = formatThb(product.priceThbSatang);
               const inStock = product.stock > 0;
 
               return (
-                <li className="min-w-0" key={product.id}>
+                <li className="min-w-0 scroll-mt-24" id={product.id} key={product.id}>
                   <Link
                     className="group flex h-full flex-col border border-ink/20 bg-chalk transition-colors hover:border-ink hover:bg-paper"
                     href={`/shop/${product.id}`}
                   >
                     <div className="relative border-b border-ink/15">
                       <ProductMedia
-                        alt={product.nameTh}
+                        alt=""
                         category={cat}
                         productId={product.id}
                         sizes="(min-width: 1024px) 25vw, (min-width: 768px) 33vw, 50vw"
-                        sku={product.sku}
                         variant="card"
                       />
-                      {hasPhoto ? (
-                        <span className="absolute top-3 left-3 border border-ink bg-ink px-1.5 py-0.5 font-mono text-xs leading-none font-semibold text-paper tabular-nums">
-                          {product.sku}
-                        </span>
-                      ) : null}
+                      <span className="absolute top-3 left-3 border border-ink bg-ink px-1.5 py-0.5 font-mono text-xs leading-none font-semibold text-paper tabular-nums">
+                        {product.sku}
+                      </span>
                     </div>
 
                     <div className="flex flex-1 flex-col p-3 sm:p-4">
-                      <p className="store-label text-graphite">{catCopy.nameTh}</p>
-                      <h2 className="font-display mt-0.5 line-clamp-2 text-base leading-snug font-bold text-ink transition-colors group-hover:text-hivis-ink sm:text-lg">
+                      <h2 className="font-display text-base leading-snug font-bold text-ink transition-colors group-hover:text-hivis-ink sm:text-lg">
                         {product.nameTh}
                       </h2>
-                      <p className="mt-0.5 mb-3 line-clamp-1 text-sm text-graphite">
-                        {product.nameEn}
-                      </p>
+                      <p className="store-label mt-0.5 mb-2 text-graphite sm:mb-3">{catCopy.nameTh}</p>
                       <div className="mt-auto border-t border-ink/10 pt-2.5">
                         <p className="font-mono text-base font-bold text-ink tabular-nums sm:text-lg">
                           {priceThb}
                         </p>
-                        <div className="mt-1 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
-                          <span className={cn("text-sm", inStock ? "text-success" : "text-destructive")}>
-                            {inStock ? `มีสินค้า ${product.stock} ชิ้น` : "หมดสต็อก"}
-                          </span>
-                          <span className="text-sm font-medium text-soot transition-colors group-hover:text-hivis-ink">
-                            ดูสินค้า
-                          </span>
-                        </div>
+                        <p className={cn("mt-1 text-sm", inStock ? "text-success" : "text-destructive")}>
+                          {inStock ? `มีสินค้า ${product.stock} ชิ้น` : "หมดสต็อก"}
+                        </p>
                       </div>
                     </div>
                   </Link>
@@ -252,6 +245,16 @@ export default async function ShopPage({
             })}
           </ul>
         )}
+        {nextProduct ? (
+          <div className="mt-5 flex justify-center">
+            <Link
+              className={buttonVariants({ variant: "store-outline", size: "store" })}
+              href={`${shopHref({ category, query, sort, limit: items.length + PAGE_SIZE })}#${encodeURIComponent(nextProduct.id)}`}
+            >
+              ดูสินค้าเพิ่ม
+            </Link>
+          </div>
+        ) : null}
       </section>
     </div>
   );

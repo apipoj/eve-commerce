@@ -8,10 +8,7 @@ export function ProductMedia({
   productId,
   category,
   alt,
-  title,
-  subtitle,
   sku,
-  priceThb,
   variant = "card",
   className,
   sizes = "(min-width: 1024px) 40vw, 100vw",
@@ -19,10 +16,7 @@ export function ProductMedia({
   productId: string;
   category: CatalogCategory;
   alt: string;
-  title?: string;
-  subtitle?: string;
   sku?: string;
-  priceThb?: string;
   variant?: "card" | "detail" | "compact";
   className?: string;
   sizes?: string;
@@ -33,17 +27,14 @@ export function ProductMedia({
       <ProductPlate
         category={category}
         className={className}
-        priceThb={priceThb}
         sku={sku}
-        subtitle={subtitle}
-        title={title}
         variant={variant}
       />
     );
   }
   return (
-    <div className={cn("relative aspect-square overflow-hidden bg-paper", className)}>
-      <Image alt={alt} className="object-cover" fill loading="eager" sizes={sizes} src={src} />
+    <div className={cn("relative overflow-hidden bg-paper", variant === "card" ? "aspect-video sm:aspect-[4/3]" : "aspect-square", className)}>
+      <Image alt={alt} className="object-cover" fill loading={variant === "detail" ? "eager" : "lazy"} sizes={sizes} src={src} />
     </div>
   );
 }

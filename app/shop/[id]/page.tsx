@@ -63,12 +63,9 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
               alt={product.nameTh}
               category={category}
               className="h-full w-full"
-              priceThb={priceThb}
               productId={product.id}
               sizes="(min-width: 1024px) 48vw, 100vw"
               sku={product.sku}
-              subtitle={product.nameEn}
-              title={product.nameTh}
               variant="detail"
             />
           </div>
@@ -100,6 +97,13 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
                 </span>
               )}
             </div>
+          </div>
+
+          <div className="mt-3 mb-3">
+            <Link className={cn(buttonVariants({ variant: "store-outline", size: "store" }))} href={`/chat?product=${encodeURIComponent(product.id)}`}>
+              <MessageSquare aria-hidden className="size-4" />
+              <span>ถามร้านในแชท</span>
+            </Link>
           </div>
 
           <AddToCartButton disabled={!inStock} productId={product.id} stock={product.stock} />
@@ -135,10 +139,6 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
           </div>
 
           <div className="mt-6 flex flex-wrap gap-3">
-            <Link className={cn(buttonVariants({ variant: "store-outline", size: "store" }))} href="/chat">
-              <MessageSquare aria-hidden className="size-4" />
-              <span>ถามสินค้านี้ในแชทเว็บ</span>
-            </Link>
             <Link className={cn(buttonVariants({ variant: "store-outline", size: "store" }))} href="/shop">
               <ArrowLeft aria-hidden className="size-4" />
               <span>กลับไปหน้าร้าน</span>
