@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { ArrowLeft, CheckCircle2, MessageSquare, XCircle } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { AddToCartButton } from "@/components/shop/add-to-cart-button";
+import { DemoStamp } from "@/components/shop/demo-stamp";
 import { ProductMedia } from "@/components/shop/product-media";
 import { cn } from "@/lib/class-names";
 import { formatThb } from "@/lib/catalog/money";
@@ -22,119 +24,128 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
   const category = asCatalogCategory(product.category);
   const copy = categoryCopy[category];
   const inStock = product.stock > 0;
+  const priceThb = formatThb(product.priceThbSatang);
 
   return (
-    <article>
-      <section className="border-b border-rule">
-        <div className="mx-auto max-w-7xl px-4 py-4 sm:px-6">
-          <nav aria-label="เส้นทางหน้า" className="flex flex-wrap items-center gap-3 text-sm">
-            <Link className="label-mono text-graphite transition-colors hover:text-hivis" href="/shop">
-              SHOP
-            </Link>
-            <span className="label-mono text-concrete">/</span>
-            <Link
-              className="label-mono text-graphite transition-colors hover:text-hivis"
-              href={`/shop?category=${product.category}`}
-            >
-              {copy.nameTh}
-            </Link>
-            <span className="label-mono text-concrete">/</span>
-            <span className="label-mono text-ink">{product.nameTh}</span>
-          </nav>
-        </div>
-      </section>
+    <article className="mx-auto max-w-7xl px-3 pt-3 pb-12 sm:px-6 sm:pt-5">
+      <nav aria-label="เส้นทางหน้า" className="mb-4 flex flex-wrap items-center gap-1 border-b border-ink/15 pb-2 text-sm">
+        <Link
+          className="inline-flex min-h-11 items-center px-1 text-soot transition-colors hover:text-hivis-ink hover:underline"
+          href="/shop"
+        >
+          หน้าร้าน
+        </Link>
+        <span aria-hidden className="px-1 text-graphite">
+          /
+        </span>
+        <Link
+          className="inline-flex min-h-11 items-center px-1 text-soot transition-colors hover:text-hivis-ink hover:underline"
+          href={`/shop?category=${product.category}`}
+        >
+          {copy.nameTh}
+        </Link>
+        <span aria-hidden className="px-1 text-graphite">
+          /
+        </span>
+        <span aria-current="page" className="inline-flex min-h-11 items-center px-1 font-medium text-ink">
+          {product.nameTh}
+        </span>
+      </nav>
 
-      <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:py-16">
-        <div className="grid items-start gap-10 lg:grid-cols-12 lg:gap-14">
-          <div className="lg:col-span-7">
-            <div className="relative aspect-square overflow-hidden border border-rule bg-paper">
-              <ProductMedia
-                align="center"
-                alt={product.nameTh}
-                category={category}
-                className="h-full w-full"
-                label={product.sku}
-                productId={product.id}
-                sizes="(min-width: 1024px) 50vw, 100vw"
-                title={product.nameTh}
-              />
+      <div className="grid items-start gap-8 lg:grid-cols-12 lg:gap-12">
+        <div className="lg:col-span-6">
+          <div className="relative border border-ink/20 bg-chalk">
+            <span aria-hidden className="desk-crop-mark desk-crop-tl" />
+            <span aria-hidden className="desk-crop-mark desk-crop-tr" />
+            <span aria-hidden className="desk-crop-mark desk-crop-bl" />
+            <span aria-hidden className="desk-crop-mark desk-crop-br" />
+            <ProductMedia
+              alt={product.nameTh}
+              category={category}
+              className="h-full w-full"
+              priceThb={priceThb}
+              productId={product.id}
+              sizes="(min-width: 1024px) 48vw, 100vw"
+              sku={product.sku}
+              subtitle={product.nameEn}
+              title={product.nameTh}
+              variant="detail"
+            />
+          </div>
+        </div>
+
+        <div className="lg:col-span-6">
+          <h1 className="font-display text-3xl leading-tight font-bold tracking-tight text-ink sm:text-4xl">
+            {product.nameTh}
+          </h1>
+          <p className="mt-1 text-base text-graphite sm:text-lg">{product.nameEn}</p>
+
+          <div className="mt-5 flex flex-wrap items-baseline justify-between gap-4 border-y border-ink/20 bg-chalk px-4 py-4">
+            <div>
+              <p className="store-label text-graphite">ราคา</p>
+              <p className="mt-0.5 font-mono text-3xl leading-none font-bold text-ink tabular-nums">
+                {priceThb}
+              </p>
+            </div>
+            <div className="flex items-center gap-2 text-sm font-semibold">
+              {inStock ? (
+                <span className="inline-flex items-center gap-1.5 text-success">
+                  <CheckCircle2 aria-hidden className="size-4 shrink-0" />
+                  <span>มีสินค้า คงเหลือ {product.stock} ชิ้น</span>
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1.5 text-destructive">
+                  <XCircle aria-hidden className="size-4 shrink-0" />
+                  <span>หมดสต็อก</span>
+                </span>
+              )}
             </div>
           </div>
 
-          <div className="lg:col-span-5">
-            <p className="label-mono mb-4 text-hivis">
-              ITEM · {copy.code} / {copy.nameTh}
-            </p>
-            <h1 className="font-display text-[clamp(2rem,3.5vw,3rem)] leading-[0.95] font-bold text-ink">
-              {product.nameTh}
-            </h1>
-            <p className="mt-2 text-lg text-graphite">{product.nameEn}</p>
+          <AddToCartButton disabled={!inStock} productId={product.id} stock={product.stock} />
 
-            <dl className="mt-8 divide-y divide-ink/10 border-t border-b border-rule">
-              <Spec label="SKU" value={product.sku} mono />
-              <Spec label="CATEGORY" value={`${copy.nameTh} / ${copy.nameEn}`} />
-              <div className="grid grid-cols-[7.5rem_1fr] gap-4 py-4">
-                <dt className="label-mono text-graphite">STATUS</dt>
-                <dd className="label-mono inline-flex items-center gap-2 text-ink">
-                  <span className={cn("size-2 rounded-full", inStock ? "bg-hivis" : "bg-graphite")} />
-                  <span>{inStock ? `IN STOCK · คงเหลือ ${product.stock}` : "หมดสต็อก"}</span>
-                </dd>
-              </div>
-              <div className="grid grid-cols-[7.5rem_1fr] gap-4 py-4">
-                <dt className="label-mono text-graphite">PRICE</dt>
-                <dd>
-                  <p className="font-mono text-3xl leading-none font-semibold text-ink">
-                    {formatThb(product.priceThbSatang)}
-                  </p>
-                  <p className="label-mono mt-1 text-graphite">ราคาเป็นบาท · THB</p>
-                </dd>
-              </div>
-            </dl>
-
-            <div className="mt-8">
-              <div className="label-mono mb-3 text-graphite">DESCRIPTION · รายละเอียด</div>
-              <p className="leading-relaxed text-ink">{product.descriptionTh}</p>
-              <p className="mt-3 leading-relaxed text-graphite">{product.descriptionEn}</p>
+          <dl className="mt-6 divide-y divide-ink/15 border-t border-b border-ink/20 text-sm">
+            <div className="grid grid-cols-[7.5rem_1fr] gap-3 py-3">
+              <dt className="store-label text-graphite">รหัสสินค้า</dt>
+              <dd className="font-mono font-medium text-ink tabular-nums">{product.sku}</dd>
             </div>
-
-            <AddToCartButton disabled={!inStock} productId={product.id} />
-
-            <div className="mt-6">
-              <Link className={cn(buttonVariants({ variant: "store-outline", size: "store" }))} href="/shop">
-                กลับไปหน้าร้าน
-              </Link>
+            <div className="grid grid-cols-[7.5rem_1fr] gap-3 py-3">
+              <dt className="store-label text-graphite">หมวดหมู่</dt>
+              <dd className="text-ink">
+                {copy.nameTh} ({copy.nameEn})
+              </dd>
             </div>
-
-            <div className="mt-10 grid grid-cols-2 gap-px border border-rule bg-ink/10">
-              <aside className="bg-chalk p-4">
-                <div className="label-mono mb-1 text-graphite">01 / CATALOG</div>
-                <p className="font-display text-base font-semibold text-ink">สินค้าตัวอย่างเท่านั้น</p>
-              </aside>
-              <aside className="bg-chalk p-4">
-                <div className="label-mono mb-1 text-graphite">02 / PRICE</div>
-                <p className="font-display text-base font-semibold text-ink">คิดราคาเป็นบาท</p>
-              </aside>
-              <aside className="bg-chalk p-4">
-                <div className="label-mono mb-1 text-graphite">03 / CHAT</div>
-                <p className="font-display text-base font-semibold text-ink">ถามร้านได้ในแชทเว็บ</p>
-              </aside>
-              <aside className="bg-chalk p-4">
-                <div className="label-mono mb-1 text-graphite">04 / PAY</div>
-                <p className="font-display text-base font-semibold text-ink">ชำระเงินแบบทดลอง</p>
-              </aside>
+            <div className="grid grid-cols-[7.5rem_1fr] gap-3 py-3">
+              <dt className="store-label text-graphite">สกุลเงิน</dt>
+              <dd className="text-ink">บาท (THB)</dd>
             </div>
+          </dl>
+
+          <div className="mt-6">
+            <h2 className="store-label text-graphite">รายละเอียดสินค้า</h2>
+            <p className="mt-2 text-base leading-relaxed text-ink">{product.descriptionTh}</p>
+            <p className="mt-2 text-sm leading-relaxed text-soot">{product.descriptionEn}</p>
+          </div>
+
+          <div className="mt-6 border border-ink/20">
+            <DemoStamp
+              className="border-b-0"
+              label="สินค้าตัวอย่างสำหรับการทดสอบเท่านั้น ชำระเงินแบบทดลอง ไม่ตัดเงินจริง"
+            />
+          </div>
+
+          <div className="mt-6 flex flex-wrap gap-3">
+            <Link className={cn(buttonVariants({ variant: "store-outline", size: "store" }))} href="/chat">
+              <MessageSquare aria-hidden className="size-4" />
+              <span>ถามสินค้านี้ในแชทเว็บ</span>
+            </Link>
+            <Link className={cn(buttonVariants({ variant: "store-outline", size: "store" }))} href="/shop">
+              <ArrowLeft aria-hidden className="size-4" />
+              <span>กลับไปหน้าร้าน</span>
+            </Link>
           </div>
         </div>
-      </section>
+      </div>
     </article>
-  );
-}
-
-function Spec({ label, value, mono }: { label: string; value: string; mono?: boolean }) {
-  return (
-    <div className="grid grid-cols-[7.5rem_1fr] gap-4 py-4">
-      <dt className="label-mono text-graphite">{label}</dt>
-      <dd className={cn("text-ink", mono && "font-mono")}>{value}</dd>
-    </div>
   );
 }

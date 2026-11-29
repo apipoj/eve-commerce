@@ -11,11 +11,13 @@ const buttonVariants = cva(
       variant: {
         default: "border-transparent bg-primary text-primary-foreground hover:bg-primary/80",
         store:
-          "rounded-none border-transparent bg-ink text-paper font-mono text-xs font-medium tracking-[0.18em] uppercase hover:bg-hivis hover:text-paper focus-visible:border-hivis focus-visible:ring-2 focus-visible:ring-hivis/40",
+          "rounded-none border-2 border-ink bg-ink text-paper font-sans text-sm font-semibold normal-case tracking-normal hover:border-hivis hover:bg-hivis hover:text-ink focus-visible:border-blueprint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blueprint focus-visible:ring-0",
+        "store-accent":
+          "rounded-none border-2 border-ink bg-hivis text-ink font-sans text-sm font-semibold normal-case tracking-normal hover:bg-marker focus-visible:border-blueprint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blueprint focus-visible:ring-0",
         "store-outline":
-          "rounded-none border-ink bg-transparent text-ink font-mono text-xs font-medium tracking-[0.18em] uppercase hover:bg-ink hover:text-paper focus-visible:border-hivis focus-visible:ring-2 focus-visible:ring-hivis/40",
+          "rounded-none border border-ink bg-chalk text-ink font-sans text-sm font-medium normal-case tracking-normal hover:bg-ink hover:text-paper focus-visible:border-blueprint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blueprint focus-visible:ring-0",
         "store-prompt":
-          "flex-col items-start rounded-none border border-rule border-l-4 border-l-blueprint bg-paper text-left font-sans text-sm font-normal normal-case tracking-normal text-ink whitespace-normal hover:border-ink hover:bg-chalk focus-visible:border-hivis focus-visible:ring-2 focus-visible:ring-hivis/40",
+          "flex-col items-start rounded-none border border-ink/20 border-t-2 border-t-blueprint bg-paper text-left font-sans text-sm font-normal normal-case tracking-normal text-ink whitespace-normal hover:border-ink hover:bg-chalk focus-visible:border-blueprint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blueprint focus-visible:ring-0",
         outline:
           "border-border bg-background hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:border-input dark:bg-input/30 dark:hover:bg-input/50",
         secondary:
@@ -39,8 +41,8 @@ const buttonVariants = cva(
       size: {
         default:
           "h-8 gap-1.5 px-2.5 type-label has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2",
-        store: "h-12 min-h-11 gap-2 px-5",
-        prompt: "h-auto min-h-11 items-start justify-start gap-1 px-4 py-3",
+        store: "h-11 min-h-11 gap-2 px-5 text-sm",
+        prompt: "h-auto min-h-11 items-start justify-start gap-1 px-4 py-3 text-sm",
         xs: "h-6 gap-1 rounded-[min(var(--radius-md),10px)] px-2 type-caption in-data-[slot=button-group]:rounded-lg has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-3",
         sm: "h-7 gap-1 rounded-[min(var(--radius-md),12px)] px-2.5 type-caption in-data-[slot=button-group]:rounded-lg has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-3.5",
         lg: "h-9 gap-1.5 px-2.5 type-label has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2",

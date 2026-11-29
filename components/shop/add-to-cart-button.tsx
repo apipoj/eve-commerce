@@ -1,43 +1,110 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { Check, Minus, Plus, ShoppingCart } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { addProductToCart } from "@/app/shop/actions";
 
 export function AddToCartButton({
   productId,
+  stock = 1,
   disabled = false,
 }: {
   productId: string;
+  stock?: number;
   disabled?: boolean;
 }) {
-  const [message, setMessage] = useState<string | null>(null);
+  const router = useRouter();
+  const maxQty = Math.max(1, stock);
+  const [quantity, setQuantity] = useState(1);
+  const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
   const [pending, setPending] = useState(false);
 
   return (
-    <div className="mt-10 border border-rule bg-chalk">
-      <div className="flex items-center justify-between border-b border-rule px-5 py-3">
-        <div className="label-mono text-ink">/ ADD TO ORDER</div>
-        <div className="label-mono text-graphite">QTY · 1</div>
-      </div>
-      <div className="space-y-4 p-5">
+    <div className="mt-6 border border-ink/25 bg-chalk p-4 sm:p-5">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+        {!disabled ? (
+          <div className="flex items-center justify-between gap-3 sm:justify-start">
+            <span className="store-label text-soot" id="pdp-qty-label">
+              จำนวน
+            </span>
+            <div
+              aria-labelledby="pdp-qty-label"
+              className="inline-flex items-center border border-ink bg-paper"
+              role="group"
+            >
+              <Button
+                aria-label="ลดจำนวน"
+                className="size-11 px-0"
+                disabled={pending || quantity <= 1}
+                onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                size="none"
+                type="button"
+                variant="store-outline"
+              >
+                <Minus aria-hidden className="size-4" />
+              </Button>
+              <span className="min-w-10 px-2 text-center font-mono text-base font-semibold text-ink tabular-nums">
+                {quantity}
+              </span>
+              <Button
+                aria-label="เพิ่มจำนวน"
+                className="size-11 px-0"
+                disabled={pending || quantity >= maxQty}
+                onClick={() => setQuantity((q) => Math.min(maxQty, q + 1))}
+                size="none"
+                type="button"
+                variant="store-outline"
+              >
+                <Plus aria-hidden className="size-4" />
+              </Button>
+            </div>
+          </div>
+        ) : null}
+
         <Button
-          className="w-full"
+          className="w-full flex-1"
           disabled={disabled || pending}
           onClick={async () => {
             setPending(true);
-            setMessage(null);
-            const result = await addProductToCart(productId, 1);
+            setStatus(null);
+            const result = await addProductToCart(productId, quantity);
             setPending(false);
-            setMessage(result.ok ? "ใส่ตะกร้าแล้ว" : result.message);
+            if (result.ok) {
+              setStatus({ ok: true, text: `ใส่ตะกร้าแล้ว (${quantity} ชิ้น)` });
+              router.refresh();
+            } else {
+              setStatus({ ok: false, text: result.message });
+            }
           }}
           size="store"
           type="button"
           variant="store"
         >
-          {pending ? "กำลังใส่ตะกร้า" : disabled ? "หมดสต็อก" : "เพิ่มลงตะกร้า →"}
+          <ShoppingCart aria-hidden className="size-4" />
+          <span>{pending ? "กำลังใส่ตะกร้า..." : disabled ? "หมดสต็อก" : "เพิ่มลงตะกร้า"}</span>
         </Button>
-        {message ? <p className="text-sm text-graphite">{message}</p> : null}
+      </div>
+
+      <div aria-live="polite" className="min-h-0" role="status">
+        {status ? (
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-ink/15 pt-3 text-sm">
+            <p className={status.ok ? "inline-flex items-center gap-1.5 font-medium text-success" : "font-medium text-destructive"}>
+              {status.ok ? <Check aria-hidden className="size-4 shrink-0" /> : null}
+              <span>{status.text}</span>
+            </p>
+            {status.ok ? (
+              <Link
+                className="inline-flex min-h-11 items-center font-semibold text-hivis-ink underline underline-offset-4 hover:text-ink"
+                href="/cart"
+              >
+                ไปที่ตะกร้า
+              </Link>
+            ) : null}
+          </div>
+        ) : null}
       </div>
     </div>
   );

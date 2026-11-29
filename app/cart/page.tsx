@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { ArrowLeft, MessageSquare, Trash2 } from "lucide-react";
+import { DemoStamp } from "@/components/shop/demo-stamp";
 import { ProductThumb } from "@/components/shop/product-media";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -21,70 +23,108 @@ export default async function CartPage({
   const shopperId = await getOrSetGuestId();
   const { error } = await searchParams;
   const cart = await appCheckout().getCart(shopperId);
+  const totalUnits = cart.items.reduce((sum, item) => sum + item.quantity, 0);
 
   return (
-    <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:py-16">
-      <div className="mb-10 flex items-end justify-between border-b border-rule pb-4">
+    <section className="mx-auto max-w-6xl px-3 pt-5 pb-12 sm:px-6 sm:pt-8">
+      <div className="mb-6 flex flex-wrap items-end justify-between gap-3 border-b border-ink/20 pb-4">
         <div>
-          <div className="label-mono mb-2 text-graphite">FORM 03 · CART</div>
-          <h1 className="font-display text-[clamp(2.25rem,5vw,4rem)] leading-none font-bold text-ink">
-            ตะกร้า <span className="font-medium text-graphite italic">/ Cart.</span>
+          <h1 className="font-display text-3xl leading-tight font-bold tracking-tight text-ink sm:text-4xl">
+            ตะกร้าสินค้า
           </h1>
+          <p className="mt-1 text-sm text-soot">
+            {cart.items.length > 0
+              ? `${cart.items.length} รายการ (รวม ${totalUnits} ชิ้น)`
+              : "ตรวจสอบรายการสินค้าและสร้างออเดอร์ทดลอง"}
+          </p>
         </div>
-        <Link className="label-mono hidden text-graphite transition-colors hover:text-hivis md:inline" href="/shop">
-          ← เลือกซื้อสินค้าเพิ่ม
+        <Link
+          className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-ink underline-offset-4 hover:text-hivis-ink hover:underline"
+          href="/shop"
+        >
+          <ArrowLeft aria-hidden className="size-4" />
+          <span>เลือกซื้อสินค้าเพิ่ม</span>
         </Link>
       </div>
 
       {error ? (
-        <p className="mb-6 border border-hivis bg-hivis/10 px-4 py-3 text-ink" role="alert">
+        <div
+          className="mb-6 border border-destructive bg-destructive-subtle px-4 py-3 text-sm font-medium text-destructive"
+          role="alert"
+        >
           {error}
-        </p>
+        </div>
       ) : null}
 
       {cart.items.length === 0 ? (
-        <div className="border border-dashed border-rule bg-chalk px-6 py-20 text-center">
-          <div className="label-mono mb-4 text-graphite">EMPTY CART</div>
-          <h2 className="font-display text-3xl leading-tight font-bold text-ink md:text-4xl">
-            ตะกร้าของคุณยังว่าง
-            <br />
-            <span className="font-medium text-graphite italic">เริ่มเลือกซื้อ</span>
-            <span className="text-hivis">.</span>
-          </h2>
-          <p className="mx-auto mt-6 max-w-md text-graphite">เลือกสินค้าจากแค็ตตาล็อกตัวอย่าง หรือถามร้านในแชทเว็บ</p>
-          <Link className={cn(buttonVariants({ variant: "store", size: "store" }), "mt-8")} href="/shop">
-            เลือกซื้อสินค้า →
-          </Link>
+        <div className="mx-auto max-w-2xl border border-ink/25 bg-chalk">
+          <DemoStamp label="โหมดทดลอง ไม่มีค่าใช้จ่ายจริง" />
+          <div className="px-6 py-12 text-center">
+            <h2 className="font-display text-2xl font-bold text-ink sm:text-3xl">
+              ยังไม่มีสินค้าในตะกร้า
+            </h2>
+            <p className="mx-auto mt-2 max-w-md text-sm text-soot sm:text-base">
+              เลือกสินค้าจากแค็ตตาล็อกตัวอย่าง หรือให้แชทเว็บช่วยค้นหาและใส่ตะกร้าให้
+            </p>
+            <div className="mt-6 flex flex-wrap justify-center gap-3">
+              <Link className={cn(buttonVariants({ variant: "store", size: "store" }))} href="/shop">
+                เลือกดูสินค้า
+              </Link>
+              <Link className={cn(buttonVariants({ variant: "store-outline", size: "store" }))} href="/chat">
+                <MessageSquare aria-hidden className="size-4" />
+                <span>ถามร้านในแชทเว็บ</span>
+              </Link>
+            </div>
+          </div>
         </div>
       ) : (
-        <div className="grid items-start gap-8 lg:grid-cols-12 lg:gap-10">
-          <div className="lg:col-span-8">
-            <div className="border border-rule bg-chalk">
-              <div className="flex items-center justify-between border-b border-rule px-6 py-3">
-                <div className="label-mono text-ink">/ CART</div>
-                <div className="label-mono text-graphite">{cart.items.length} ITEMS</div>
-              </div>
-              <ul className="divide-y divide-ink/10">
-                {cart.items.map((item, index) => (
-                  <li className="grid items-center gap-4 px-6 py-5 hover:bg-paper md:grid-cols-[3rem_4.5rem_1fr_auto]" key={item.productId}>
-                    <div className="label-mono hidden text-graphite md:block">{String(index + 1).padStart(2, "0")}</div>
-                    <ProductThumb alt={item.nameTh} className="hidden md:block" productId={item.productId} />
-                    <div className="min-w-0">
-                      <Link className="font-display text-lg font-semibold text-ink transition-colors hover:text-hivis" href={`/shop/${item.productId}`}>
+        <div className="grid items-start gap-6 lg:grid-cols-12 lg:gap-8">
+          <div className="border border-ink/25 bg-chalk lg:col-span-7">
+            <div className="flex items-center justify-between border-b border-dashed border-ink/25 bg-paper px-4 py-3 sm:px-5">
+              <h2 className="font-display text-base font-bold text-ink">รายการในตะกร้า</h2>
+              <span className="text-sm font-medium text-soot">
+                {cart.items.length} รายการ
+              </span>
+            </div>
+
+            <ul className="divide-y divide-dashed divide-ink/20">
+              {cart.items.map((item) => (
+                <li className="flex flex-col gap-4 px-4 py-4 sm:px-5" key={item.productId}>
+                  <div className="flex items-start gap-3">
+                    <ProductThumb alt={item.nameTh} productId={item.productId} sku={item.sku} />
+                    <div className="min-w-0 flex-1">
+                      <Link
+                        className="font-display text-base leading-snug font-bold text-ink transition-colors hover:text-hivis-ink sm:text-lg"
+                        href={`/shop/${item.productId}`}
+                      >
                         {item.nameTh}
                       </Link>
                       <p className="text-sm text-graphite">{item.nameEn}</p>
-                      <p className="label-mono mt-1 text-graphite">
-                        {formatThb(item.priceThbSatang)} · คงเหลือ {item.stock}
-                      </p>
+                      <div className="mt-1 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm">
+                        <span className="font-mono font-semibold text-ink tabular-nums">
+                          {formatThb(item.priceThbSatang)}
+                        </span>
+                        <span className="text-soot">คงเหลือ {item.stock} ชิ้น</span>
+                      </div>
                     </div>
+                    <p className="shrink-0 font-mono text-base font-bold text-ink tabular-nums">
+                      {formatThb(item.priceThbSatang * item.quantity)}
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-ink/10 pt-3">
                     <form action={updateCartItemAction} className="flex items-center gap-2">
                       <input name="productId" type="hidden" value={item.productId} />
+                      <label className="sr-only" htmlFor={`qty-${item.productId}`}>
+                        จำนวนของ {item.nameTh}
+                      </label>
                       <Input
                         aria-label={`จำนวนของ ${item.nameTh}`}
-                        className="h-11 w-20 rounded-none border-ink text-center font-mono"
+                        className="h-11 w-20 rounded-none border border-ink bg-paper text-center font-mono text-base font-semibold text-ink tabular-nums dark:bg-paper"
                         defaultValue={String(item.quantity)}
-                        min={0}
+                        id={`qty-${item.productId}`}
+                        max={item.stock}
+                        min={1}
                         name="quantity"
                         type="number"
                       />
@@ -92,34 +132,56 @@ export default async function CartPage({
                         อัปเดต
                       </Button>
                     </form>
-                  </li>
-                ))}
-              </ul>
-            </div>
+
+                    <form action={updateCartItemAction}>
+                      <input name="productId" type="hidden" value={item.productId} />
+                      <input name="quantity" type="hidden" value="0" />
+                      <Button
+                        aria-label={`ลบ ${item.nameTh} ออกจากตะกร้า`}
+                        className="border-ink/30 bg-transparent text-soot hover:border-ink hover:bg-paper hover:text-ink"
+                        size="store"
+                        type="submit"
+                        variant="store-outline"
+                      >
+                        <Trash2 aria-hidden className="size-4" />
+                        <span>ลบ</span>
+                      </Button>
+                    </form>
+                  </div>
+                </li>
+              ))}
+            </ul>
           </div>
 
-          <aside className="border border-rule bg-chalk lg:col-span-4">
-            <div className="border-b border-rule px-6 py-3">
-              <div className="label-mono text-ink">/ SUMMARY</div>
-            </div>
-            <div className="px-6 py-5">
-              <div className="flex items-baseline justify-between">
-                <span className="label-mono text-graphite">SUBTOTAL · รวม</span>
-                <span className="font-mono text-2xl font-bold text-ink">{formatThb(cart.subtotalThbSatang)}</span>
+          <aside className="border border-ink/30 bg-chalk lg:col-span-5">
+            <DemoStamp label="ชำระเงินทดลอง ไม่รับเลขบัตรและไม่ตัดเงินจริง" />
+
+            <div className="p-4 sm:p-6">
+              <h2 className="font-display text-lg font-bold text-ink">สรุปใบสั่งซื้อทดลอง</h2>
+
+              <div className="mt-4 flex items-baseline justify-between border-y border-dashed border-ink/25 bg-paper px-4 py-3.5">
+                <span className="store-label text-soot">ยอดรวมสุทธิ</span>
+                <span className="font-mono text-2xl font-bold text-ink tabular-nums">
+                  {formatThb(cart.subtotalThbSatang)}
+                </span>
               </div>
-              <p className="mt-3 text-sm text-graphite">สินค้าจะถูกจองสต็อกเมื่อสร้างออเดอร์ การชำระเงินเป็นแบบทดลองเท่านั้น</p>
-              <form action={createOrderAction} className="mt-6 flex flex-col gap-3">
-                <label className="label-mono text-graphite" htmlFor="deliveryAddress">
-                  ที่อยู่จัดส่ง / Delivery address
+
+              <p className="mt-3 text-sm leading-relaxed text-soot">
+                ระบบจะจองสต็อกตัวอย่างเมื่อสร้างออเดอร์ และออกลิงก์ชำระเงินแบบทดลองให้ทันที
+              </p>
+
+              <form action={createOrderAction} className="mt-5 flex flex-col gap-3">
+                <label className="store-label text-ink" htmlFor="deliveryAddress">
+                  ที่อยู่จัดส่ง (Delivery address) <span aria-hidden className="text-destructive">*</span>
                 </label>
                 <Input
-                  className="h-11 rounded-none border-ink bg-paper"
+                  className="h-11 rounded-none border border-ink bg-paper px-3 text-sm text-ink placeholder:text-graphite placeholder:opacity-100 dark:bg-paper"
                   id="deliveryAddress"
                   name="deliveryAddress"
-                  placeholder="123 ถนนสุขุมวิท แขวงคลองเตย กรุงเทพฯ 10110"
+                  placeholder="เช่น 123 ถนนสุขุมวิท แขวงคลองเตย กรุงเทพฯ 10110"
                   required
                 />
-                <Button size="store" type="submit" variant="store">
+                <Button className="mt-1 w-full" size="store" type="submit" variant="store">
                   ยืนยันสร้างออเดอร์ทดลอง
                 </Button>
               </form>

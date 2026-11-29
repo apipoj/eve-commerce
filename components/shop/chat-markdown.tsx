@@ -24,7 +24,7 @@ function pathFromHref(href: string) {
 }
 
 function renderLink(href: string, label: string, key: string) {
-  const className = "break-all text-hivis underline-offset-2 transition-colors hover:text-ink hover:underline";
+  const className = "break-all font-medium text-hivis-ink underline decoration-hivis-ink/60 underline-offset-2 transition-colors hover:text-ink";
   if (isInternalHref(href)) {
     return (
       <Link className={className} href={pathFromHref(href)} key={key}>

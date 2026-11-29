@@ -3,6 +3,7 @@ import Link from "next/link";
 import { MessageSquare, Search, ShoppingCart } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { MobileSearch } from "@/components/shop/mobile-search";
 import { getOrSetGuestId } from "@/lib/auth/guest";
 import { categoryList } from "@/lib/catalog/category-copy";
 import { appCheckout } from "@/lib/commerce/app-checkout";
@@ -18,166 +19,213 @@ async function cartCountForGuest() {
   }
 }
 
-export async function ShopShell({ children }: { children: ReactNode }) {
+export async function ShopShell({
+  children,
+  footerVariant = "default",
+}: {
+  children: ReactNode;
+  footerVariant?: "default" | "compact" | "none";
+}) {
   await getOrSetGuestId();
   const cartCount = await cartCountForGuest();
   const year = new Date().getFullYear();
   const departments = categoryList();
 
   return (
-    <div className="storefront">
-      <div className="border-b border-rule bg-chalk">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-2 sm:px-6">
-          <div className="label-mono flex items-center gap-4 text-graphite sm:gap-6">
-            <span>BKK · TH</span>
-            <span className="hidden sm:inline">สินค้าตัวอย่างเท่านั้น</span>
-          </div>
-          <p className="label-mono text-graphite">ยังไม่รับชำระเงินจริง</p>
-        </div>
-      </div>
-
-      <header className="sticky top-0 z-50 border-b border-rule bg-paper/95 backdrop-blur-sm">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6">
-          <div className="flex flex-col gap-4 py-4 md:flex-row md:items-center md:gap-8 md:py-5">
-            <Link className="flex shrink-0 items-baseline gap-2.5" href="/shop">
-              <span className="font-display text-2xl font-bold tracking-tight text-ink sm:text-3xl">
-                Eve Commerce
-              </span>
-              <span className="label-mono hidden text-graphite sm:inline">/ GENERAL GOODS · TH</span>
-            </Link>
-
-            <form action="/shop" className="w-full flex-1 md:max-w-2xl" method="get">
-              <div className="flex items-center border-b-2 border-ink transition-colors focus-within:border-hivis">
-                <Search aria-hidden className="size-4 shrink-0 text-graphite" />
-                <Input
-                  aria-label="ค้นหาสินค้า"
-                  className="h-11 min-h-11 rounded-none border-0 bg-transparent px-3 shadow-none focus-visible:border-0 focus-visible:ring-0"
-                  name="q"
-                  placeholder="ค้นหา เช่น ผ้าขนหนู หรือ kettle"
-                  type="search"
-                />
-                <Button className="label-mono h-11 px-2 text-ink hover:bg-transparent hover:text-hivis" size="none" type="submit" variant="plain">
-                  ค้นหา
-                </Button>
-              </div>
-            </form>
-
-            <div className="flex shrink-0 items-center justify-end gap-3 sm:gap-5">
-              <Link className="group relative flex min-h-11 items-center gap-2" href="/cart">
-                <span className="label-mono hidden text-ink transition-colors group-hover:text-hivis md:inline">
-                  ตะกร้า
-                </span>
-                <span className="flex size-11 items-center justify-center border border-ink transition-colors group-hover:bg-ink group-hover:text-paper">
-                  <ShoppingCart aria-hidden className="size-4" />
-                  <span className="sr-only">ตะกร้า</span>
-                </span>
-                {cartCount > 0 ? (
-                  <span className="absolute -top-1 -right-2 flex h-4 min-w-4 items-center justify-center bg-hivis px-1 font-mono text-[10px] font-bold text-paper">
-                    {cartCount}
-                  </span>
-                ) : null}
-              </Link>
-              <Link
-                className={cn(buttonVariants({ variant: "store", size: "store" }), "hidden sm:inline-flex")}
-                href="/chat"
-              >
-                แชทเว็บ
-              </Link>
-              <Link
-                className="flex size-11 items-center justify-center border border-ink text-ink transition-colors hover:bg-ink hover:text-paper sm:hidden"
-                href="/chat"
-              >
-                <MessageSquare aria-hidden className="size-4" />
-                <span className="sr-only">แชทเว็บ</span>
-              </Link>
-            </div>
-          </div>
-
-          <nav
-            aria-label="หมวดสินค้า"
-            className="scrollbar-hide flex items-center gap-5 overflow-x-auto border-t border-rule-light py-2.5"
+    <div className="storefront flex min-h-screen flex-col">
+      <header className="sticky top-0 z-50 border-b border-ink/20 bg-paper">
+        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-3 sm:px-6 md:h-[4.5rem] md:gap-6">
+          <Link
+            className="inline-flex min-h-11 shrink-0 items-center gap-2 text-ink transition-colors hover:text-hivis-ink"
+            href="/shop"
           >
-            <span className="label-mono shrink-0 text-graphite">DEPT.</span>
-            <Link className="label-mono shrink-0 whitespace-nowrap text-hivis transition-colors hover:text-ink" href="/chat">
-              แชทเว็บ
-            </Link>
-            {departments.map((department) => (
-              <Link
-                className="label-mono shrink-0 whitespace-nowrap text-ink transition-colors hover:text-hivis"
-                href={`/shop?category=${department.id}`}
-                key={department.id}
-              >
-                {department.index} / {department.nameTh}
-              </Link>
-            ))}
-            <span className="label-mono ml-auto hidden shrink-0 whitespace-nowrap text-hivis 2xl:inline">
-              30 ITEMS · DEMO
+            <span className="font-display text-lg font-bold tracking-tight sm:text-2xl">
+              Eve Commerce
             </span>
+            <span className="hidden border border-ink bg-marker px-1.5 py-0.5 font-mono text-xs leading-none font-bold text-ink sm:inline-block">
+              DEMO
+            </span>
+          </Link>
+
+          <form action="/shop" className="hidden flex-1 md:flex md:max-w-xl" method="get">
+            <div className="flex w-full items-center border border-ink/40 bg-chalk transition-colors focus-within:border-blueprint">
+              <Search aria-hidden className="ml-3 size-4 shrink-0 text-graphite" />
+              <Input
+                aria-label="ค้นหาสินค้า"
+                className="h-11 min-h-11 flex-1 rounded-none border-0 bg-transparent px-2.5 text-sm text-ink shadow-none placeholder:text-graphite placeholder:opacity-100 focus-visible:border-0 focus-visible:ring-0 dark:bg-transparent"
+                name="q"
+                placeholder="ค้นหา เช่น ผ้าขนหนู หรือ kettle"
+                type="search"
+              />
+              <Button
+                className="h-11 min-h-11 rounded-none border-0 border-l border-ink/25 bg-transparent px-4 font-sans text-sm font-medium text-ink hover:bg-ink hover:text-paper"
+                size="none"
+                type="submit"
+                variant="plain"
+              >
+                ค้นหา
+              </Button>
+            </div>
+          </form>
+
+          <nav aria-label="เมนูหลัก" className="flex shrink-0 items-center gap-2">
+            <MobileSearch />
+
+            <Link
+              aria-label={cartCount > 0 ? `ตะกร้า มี ${cartCount} ชิ้น` : "ตะกร้า"}
+              className="relative inline-flex min-h-11 items-center gap-2 border border-ink/40 bg-chalk px-3 text-sm font-medium text-ink transition-colors hover:border-ink hover:bg-ink hover:text-paper"
+              href="/cart"
+            >
+              <ShoppingCart aria-hidden className="size-4 shrink-0" />
+              <span className="hidden sm:inline">ตะกร้า</span>
+              {cartCount > 0 ? (
+                <span className="inline-flex min-w-5 items-center justify-center bg-hivis px-1.5 py-0.5 font-mono text-xs leading-none font-bold text-ink tabular-nums">
+                  {cartCount}
+                </span>
+              ) : null}
+            </Link>
+
+            <Link
+              className={cn(
+                buttonVariants({ variant: "store", size: "store" }),
+                "px-3 sm:px-4",
+              )}
+              href="/chat"
+            >
+              <MessageSquare aria-hidden className="size-4 shrink-0" />
+              <span className="sm:hidden">แชท</span>
+              <span className="hidden sm:inline">แชทเว็บ</span>
+            </Link>
           </nav>
         </div>
       </header>
 
-      <main>{children}</main>
+      <main className="flex-1">{children}</main>
 
-      <footer className="mt-24 bg-ink text-paper">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6">
-          <div className="border-b border-paper/15 py-16">
-            <div className="label-mono mb-4 text-paper/50">END OF FEED · TH</div>
-            <p className="font-display text-4xl leading-[0.95] font-bold md:text-6xl lg:text-7xl">
-              เลือกของใช้ทั่วไป
-              <br />
-              <span className="text-hivis">ถามร้านได้ในแชท.</span>
-            </p>
-          </div>
+      {footerVariant === "default" ? (
+        <footer className="mt-16 border-t-2 border-ink bg-ink text-paper">
+          <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6">
+            <div className="grid gap-10 md:grid-cols-12">
+              <div className="md:col-span-5">
+                <div className="flex items-center gap-2.5">
+                  <span className="font-display text-2xl font-bold text-paper">Eve Commerce</span>
+                  <span className="border border-paper/30 bg-marker px-2 py-0.5 font-mono text-xs font-bold text-ink">
+                    DEMO
+                  </span>
+                </div>
+                <p className="mt-3 max-w-md text-sm leading-relaxed text-paper/85">
+                  ร้านค้าตัวอย่างสำหรับทดสอบแชทซื้อของ สินค้าทั้งหมดเป็นรายการสมมติ คิดราคาเป็นบาท
+                  และหน้าชำระเงินเป็นแบบทดลอง ไม่รับเลขบัตรและไม่ตัดเงินจริง
+                </p>
+                <div className="mt-5">
+                  <Link
+                    className={cn(
+                      buttonVariants({ variant: "store-accent", size: "store" }),
+                      "border-hivis",
+                    )}
+                    href="/chat"
+                  >
+                    <MessageSquare aria-hidden className="size-4" />
+                    <span>ถามร้านในแชทเว็บ</span>
+                  </Link>
+                </div>
+              </div>
 
-          <div className="grid grid-cols-2 gap-8 py-12 md:grid-cols-3">
-            <div>
-              <div className="label-mono mb-3 text-paper/40">01 / SHOP</div>
-              <ul className="space-y-2 text-sm text-paper/80">
-                {departments.map((department) => (
-                  <li key={department.id}>
-                    <Link className="transition-colors hover:text-hivis" href={`/shop?category=${department.id}`}>
-                      {department.nameTh}
+              <div className="md:col-span-4">
+                <h2 className="font-display text-base font-semibold text-paper">หมวดสินค้า</h2>
+                <ul className="mt-2 grid grid-cols-2 gap-x-4">
+                  {departments.map((department) => (
+                    <li key={department.id}>
+                      <Link
+                        className="inline-flex min-h-11 items-center text-sm text-paper/85 transition-colors hover:text-marker"
+                        href={`/shop?category=${department.id}`}
+                      >
+                        {department.nameTh}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <div className="md:col-span-3">
+                <h2 className="font-display text-base font-semibold text-paper">เมนูลัด</h2>
+                <ul className="mt-2 flex flex-col">
+                  <li>
+                    <Link
+                      className="inline-flex min-h-11 items-center text-sm text-paper/85 transition-colors hover:text-marker"
+                      href="/shop"
+                    >
+                      สินค้าทั้งหมด
                     </Link>
                   </li>
-                ))}
-              </ul>
+                  <li>
+                    <Link
+                      className="inline-flex min-h-11 items-center text-sm text-paper/85 transition-colors hover:text-marker"
+                      href="/chat"
+                    >
+                      แชทเว็บ
+                    </Link>
+                  </li>
+                  <li>
+                    <Link
+                      className="inline-flex min-h-11 items-center text-sm text-paper/85 transition-colors hover:text-marker"
+                      href="/cart"
+                    >
+                      ตะกร้า
+                    </Link>
+                  </li>
+                  <li>
+                    <Link
+                      className="inline-flex min-h-11 items-center text-sm text-paper/85 transition-colors hover:text-marker"
+                      href="/pay/demo"
+                    >
+                      หน้าชำระเงินทดลอง
+                    </Link>
+                  </li>
+                </ul>
+              </div>
             </div>
-            <div>
-              <div className="label-mono mb-3 text-paper/40">02 / HELP</div>
-              <ul className="space-y-2 text-sm text-paper/80">
-                <li>
-                  <Link className="transition-colors hover:text-hivis" href="/chat">
-                    แชทเว็บ
-                  </Link>
-                </li>
-                <li>
-                  <Link className="transition-colors hover:text-hivis" href="/cart">
-                    ตะกร้า
-                  </Link>
-                </li>
-                <li>
-                  <Link className="transition-colors hover:text-hivis" href="/shop">
-                    สินค้าทั้งหมด
-                  </Link>
-                </li>
-              </ul>
-            </div>
-            <div className="col-span-2 md:col-span-1">
-              <div className="label-mono mb-3 text-paper/40">03 / NOTE</div>
-              <p className="text-sm leading-relaxed text-paper/80">
-                สินค้าทั้งหมดเป็นของปลอม ราคาเป็นบาท และหน้าชำระเงินเป็นแบบทดลอง
-                ไม่มีการรับหมายเลขบัตร และไม่มีการตัดเงินจริง
-              </p>
-            </div>
-          </div>
 
-          <div className="flex flex-col items-start justify-between gap-3 border-t border-paper/15 py-6 md:flex-row md:items-center">
-            <p className="label-mono text-paper/40">© {year} Eve Commerce. Demo catalog only.</p>
-            <p className="label-mono text-paper/60">ของใช้ทั่วไป · TH / EN</p>
+            <div className="mt-8 flex flex-col items-start justify-between gap-2 border-t border-paper/20 pt-6 text-sm text-paper/80 sm:flex-row sm:items-center">
+              <p>© {year} Eve Commerce. แค็ตตาล็อกสินค้าตัวอย่างเท่านั้น</p>
+              <p className="font-mono text-xs text-paper/80">THB · TH / EN · DEMO</p>
+            </div>
           </div>
-        </div>
-      </footer>
+        </footer>
+      ) : null}
+
+      {footerVariant === "compact" ? (
+        <footer className="mt-12 border-t border-ink/20 bg-chalk text-ink">
+          <div className="mx-auto flex max-w-7xl flex-col items-start justify-between gap-3 px-4 py-4 sm:flex-row sm:items-center sm:px-6">
+            <p className="text-sm text-pretty text-soot">
+              <span className="mr-2 inline-block border border-ink bg-marker px-1.5 py-0.5 font-mono text-xs font-bold text-ink">
+                DEMO
+              </span>
+              สินค้าทดลอง ไม่รับเลขบัตรและไม่ตัดเงินจริง
+            </p>
+            <nav aria-label="ลิงก์ท้ายหน้า" className="flex flex-wrap items-center gap-4">
+              <Link
+                className="inline-flex min-h-11 items-center text-sm font-medium text-ink underline-offset-4 hover:text-hivis-ink hover:underline"
+                href="/shop"
+              >
+                สินค้าทั้งหมด
+              </Link>
+              <Link
+                className="inline-flex min-h-11 items-center text-sm font-medium text-ink underline-offset-4 hover:text-hivis-ink hover:underline"
+                href="/cart"
+              >
+                ตะกร้า
+              </Link>
+              <Link
+                className="inline-flex min-h-11 items-center text-sm font-medium text-ink underline-offset-4 hover:text-hivis-ink hover:underline"
+                href="/chat"
+              >
+                แชทเว็บ
+              </Link>
+            </nav>
+          </div>
+        </footer>
+      ) : null}
     </div>
   );
 }

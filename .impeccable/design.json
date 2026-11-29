@@ -1,0 +1,169 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-29T07:01:00+07:00",
+  "title": "Design System: Eve Commerce",
+  "extensions": {
+    "colorMeta": {
+      "ink": {
+        "role": "primary",
+        "displayName": "Ink",
+        "canonical": "#0e0e0e",
+        "tonalRamp": ["#050505", "#0e0e0e", "#1f1f1f", "#383838", "#575757", "#858585", "#bdbdbd", "#ebebeb"]
+      },
+      "hivis": {
+        "role": "primary",
+        "displayName": "Hi-Vis Orange",
+        "canonical": "#ff5a1f",
+        "tonalRamp": ["#4d1400", "#822300", "#ad3000", "#d9430b", "#ff5a1f", "#ff8457", "#ffb396", "#ffe3d9"]
+      },
+      "hivis-ink": {
+        "role": "primary",
+        "displayName": "Hi-Vis Ink",
+        "canonical": "#ad3000",
+        "tonalRamp": ["#3d1000", "#6b1c00", "#8f2600", "#ad3000", "#d4440f", "#f27446", "#ffad8f", "#ffe3d9"]
+      },
+      "blueprint": {
+        "role": "secondary",
+        "displayName": "Blueprint Navy",
+        "canonical": "#1e3a5f",
+        "tonalRamp": ["#0a1626", "#132640", "#1e3a5f", "#2e5485", "#4874ab", "#7299c9", "#a9c3e3", "#dce8f5"]
+      },
+      "marker": {
+        "role": "tertiary",
+        "displayName": "Marker Yellow",
+        "canonical": "#ffb800",
+        "tonalRamp": ["#4d3600", "#805b00", "#b38000", "#d99c00", "#ffb800", "#ffcb42", "#ffdf8c", "#fff3d1"]
+      },
+      "paper": {
+        "role": "neutral",
+        "displayName": "Paper",
+        "canonical": "#efe9dd",
+        "tonalRamp": ["#2e2b26", "#4f4d48", "#736f66", "#999488", "#bfb9ab", "#dcd5c7", "#efe9dd", "#f8f4ea"]
+      },
+      "chalk": {
+        "role": "neutral",
+        "displayName": "Chalk",
+        "canonical": "#f8f4ea",
+        "tonalRamp": ["#302e29", "#524f47", "#78746a", "#9e998d", "#c4bfb2", "#e3ddd0", "#f2ede1", "#f8f4ea"]
+      }
+    },
+    "typographyMeta": {
+      "display": { "displayName": "Display", "purpose": "Page titles on storefront, PDP, cart, and payment slips." },
+      "headline": { "displayName": "Headline", "purpose": "Section and empty-state headings." },
+      "title": { "displayName": "Title", "purpose": "Product names on cards and slip headers." },
+      "body": { "displayName": "Body", "purpose": "Product descriptions, chat messages, and notices." },
+      "label": { "displayName": "Store Label", "purpose": "Thai UI labels, controls, tabs, and DEMO notes (14px floor)." },
+      "mono": { "displayName": "Mono Data", "purpose": "THB prices, SKUs, quantities, and short ASCII stamps only." }
+    },
+    "shadows": [],
+    "motion": [
+      { "name": "color-transition", "value": "150ms ease-out", "purpose": "Crisp color and border state changes on hover and focus; disabled under prefers-reduced-motion." }
+    ],
+    "breakpoints": [
+      { "name": "sm", "value": "640px" },
+      { "name": "md", "value": "768px" },
+      { "name": "lg", "value": "1024px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Store Primary Button",
+      "kind": "button",
+      "refersTo": "button-store",
+      "description": "Primary storefront action in ink and paper, flipping to hivis fill with ink text on hover.",
+      "html": "<button class=\"ds-btn-store\">เพิ่มลงตะกร้า</button>",
+      "css": ".ds-btn-store { display: inline-flex; align-items: center; justify-content: center; height: 44px; padding: 0 20px; border: 2px solid var(--ink, #0e0e0e); border-radius: 0; background: var(--ink, #0e0e0e); color: var(--paper, #efe9dd); font-family: var(--font-sans, sans-serif); font-size: 14px; font-weight: 600; cursor: pointer; transition: background-color 150ms ease-out, color 150ms ease-out, border-color 150ms ease-out; } .ds-btn-store:hover { background: var(--hivis, #ff5a1f); border-color: var(--hivis, #ff5a1f); color: var(--ink, #0e0e0e); } .ds-btn-store:focus-visible { outline: 2px solid var(--blueprint, #1e3a5f); outline-offset: 2px; }"
+    },
+    {
+      "name": "Store Accent Button",
+      "kind": "button",
+      "refersTo": "button-store-accent",
+      "description": "High-salience demo payment CTA using hivis fill with ink text.",
+      "html": "<button class=\"ds-btn-accent\">Pay (demo)</button>",
+      "css": ".ds-btn-accent { display: inline-flex; align-items: center; justify-content: center; height: 44px; padding: 0 20px; border: 2px solid var(--ink, #0e0e0e); border-radius: 0; background: var(--hivis, #ff5a1f); color: var(--ink, #0e0e0e); font-family: var(--font-sans, sans-serif); font-size: 14px; font-weight: 600; cursor: pointer; transition: background-color 150ms ease-out; } .ds-btn-accent:hover { background: var(--marker, #ffb800); } .ds-btn-accent:focus-visible { outline: 2px solid var(--blueprint, #1e3a5f); outline-offset: 2px; }"
+    },
+    {
+      "name": "Store Outline Button",
+      "kind": "button",
+      "refersTo": "button-store-outline",
+      "description": "Secondary action button on chalk with crisp ink border.",
+      "html": "<button class=\"ds-btn-outline\">อัปเดต</button>",
+      "css": ".ds-btn-outline { display: inline-flex; align-items: center; justify-content: center; height: 44px; padding: 0 20px; border: 1px solid var(--ink, #0e0e0e); border-radius: 0; background: var(--chalk, #f8f4ea); color: var(--ink, #0e0e0e); font-family: var(--font-sans, sans-serif); font-size: 14px; font-weight: 500; cursor: pointer; transition: background-color 150ms ease-out, color 150ms ease-out; } .ds-btn-outline:hover { background: var(--ink, #0e0e0e); color: var(--paper, #efe9dd); } .ds-btn-outline:focus-visible { outline: 2px solid var(--blueprint, #1e3a5f); outline-offset: 2px; }"
+    },
+    {
+      "name": "Demo Stamp",
+      "kind": "chip",
+      "refersTo": "demo-stamp",
+      "description": "Unified high-contrast DEMO disclosure stamp used on cart, pay, paid, and chat.",
+      "html": "<span class=\"ds-demo-stamp\"><span class=\"ds-demo-code\">DEMO</span><span>ทดลองสั่งซื้อเท่านั้น</span></span>",
+      "css": ".ds-demo-stamp { display: inline-flex; align-items: center; gap: 8px; padding: 6px 10px; border: 1px solid var(--ink, #0e0e0e); background: var(--marker, #ffb800); color: var(--ink, #0e0e0e); font-family: var(--font-sans, sans-serif); font-size: 14px; font-weight: 600; line-height: 1; } .ds-demo-code { font-family: var(--font-mono, monospace); font-size: 12px; font-weight: 700; letter-spacing: 0.06em; }"
+    },
+    {
+      "name": "Store Text Input",
+      "kind": "input",
+      "refersTo": "input-store",
+      "description": "Sharp 44px input field with high-contrast placeholder and blueprint focus ring.",
+      "html": "<input class=\"ds-input\" placeholder=\"ค้นหา เช่น ผ้าขนหนู หรือ kettle\" type=\"text\" />",
+      "css": ".ds-input { height: 44px; width: 100%; padding: 0 12px; border: 1px solid var(--ink, #0e0e0e); border-radius: 0; background: var(--chalk, #f8f4ea); color: var(--ink, #0e0e0e); font-family: var(--font-sans, sans-serif); font-size: 14px; } .ds-input::placeholder { color: var(--graphite, #4f4d48); opacity: 1; } .ds-input:focus-visible { border-color: var(--blueprint, #1e3a5f); outline: 2px solid var(--blueprint, #1e3a5f); outline-offset: 2px; }"
+    },
+    {
+      "name": "Price-Tag Product Plate",
+      "kind": "card",
+      "description": "Specimen price-tag tile carrying SKU, category band, product name, and THB price for photo-less catalog items.",
+      "html": "<div class=\"ds-plate\"><div class=\"ds-plate-band\"><span>HG-003</span><span>DEMO</span></div><div class=\"ds-plate-body\"><div><div class=\"ds-plate-cat\">ของใช้ในบ้าน</div><div class=\"ds-plate-title\">หมอนโฟมกู้คืนรูป</div></div><div class=\"ds-plate-foot\"><span class=\"ds-plate-price\">฿390.00</span><span>THB</span></div></div></div>",
+      "css": ".ds-plate { width: 240px; height: 240px; display: flex; flex-direction: column; background: var(--ink, #0e0e0e); color: var(--paper, #efe9dd); border: 1px solid rgba(14,14,14,0.2); } .ds-plate-band { display: flex; justify-content: space-between; padding: 8px 12px; background: var(--hivis, #ff5a1f); color: var(--ink, #0e0e0e); font-family: var(--font-mono, monospace); font-size: 12px; font-weight: 700; } .ds-plate-body { flex: 1; display: flex; flex-direction: column; justify-content: space-between; padding: 14px; } .ds-plate-cat { font-size: 14px; opacity: 0.85; } .ds-plate-title { margin-top: 4px; font-family: var(--font-display, sans-serif); font-size: 18px; font-weight: 700; line-height: 1.3; } .ds-plate-foot { display: flex; justify-content: space-between; align-items: baseline; padding-top: 10px; border-top: 1px solid rgba(239,233,221,0.2); font-family: var(--font-mono, monospace); font-size: 12px; } .ds-plate-price { font-size: 20px; font-weight: 700; color: var(--marker, #ffb800); }"
+    }
+  ],
+  "narrative": {
+    "northStar": "Refined Blueprint Stockroom",
+    "overview": "Eve Commerce preserves its oCommerce-inspired editorial-industrial palette (warm paper, sharp ink, drafting-blueprint navy, safety orange, and tag yellow) while shedding print-shop ornament that got in the way of Thai phone shoppers. Rather than starting with a giant hero and repeated category indexes, the storefront leads directly with products, uses shelf price-tag plates for the 22 photo-less items so every tile carries the product name and price, frames cart and payment as clean order slips with dashed receipt dividers, and stamps DEMO honesty into the visual language instead of burying it in tiny low-contrast text.",
+    "keyCharacteristics": [
+      "Products above the fold on both 1280px desktop and 360px phones, with a single category filter bar and 2-column phone grid.",
+      "Price-tag specimen plates for photo-less items that display SKU, category band, product name, and THB price directly on the plate.",
+      "Dashed-rule order slips for /cart, /pay/[token], and /pay/demo with compact footers that keep focus on checkout.",
+      "One consistent registration-style DEMO stamp across header, cart, pay, paid, and chat at every viewport width.",
+      "Sharp zero-radius geometry, blueprint crop marks on primary product media and the chat desk, and zero side-stripe accent bars."
+    ],
+    "rules": [
+      {
+        "name": "The Fill-Only Hi-Vis Rule",
+        "body": "Never set #ff5a1f as text on light paper or chalk (2.6:1 fails AA), and never set white or paper text on #ff5a1f. Pair #ff5a1f fills with #0e0e0e ink text, and use #ad3000 (hivis-ink) whenever orange text is needed on light ground.",
+        "section": "colors"
+      },
+      {
+        "name": "The Light-Locked Storefront Rule",
+        "body": ".storefront pins color-scheme: light and all light semantic tokens (--success, --destructive, --muted-foreground, --ring) locally so a dark OS preference on html never leaks low-contrast dark-mode tints onto paper or chalk.",
+        "section": "colors"
+      },
+      {
+        "name": "The 14px Thai Floor Rule",
+        "body": "No Thai text appears below 14px (0.875rem), and Thai text never uses font-mono or wide uppercase letter-spacing.",
+        "section": "typography"
+      },
+      {
+        "name": "The No-Kicker Rule",
+        "body": "Headings carry their own hierarchy without an uppercase eyebrow label or pill chip stacked above them.",
+        "section": "typography"
+      },
+      {
+        "name": "The Hairline-Over-Shadow Rule",
+        "body": "Depth is communicated through surface contrast (paper vs chalk), crisp borders, and dashed slip perforations rather than drop shadows or glass blur.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do keep all Thai text at 14px or larger in IBM Plex Sans Thai or Bai Jamjuree with 0 letter-spacing.",
+      "Do keep every interactive link, tab, breadcrumb, and button at least 44px tall.",
+      "Do use hivis (#ff5a1f) as a background fill paired with ink (#0e0e0e) text, and hivis-ink (#ad3000) for orange text on light surfaces.",
+      "Do display the shared DemoStamp on cart, pay, paid, and chat at both 360px and 1280px.",
+      "Do use plain Thai shopper language (หน้าร้าน, ตะกร้า, แชทเว็บ, ยืนยันสร้างออเดอร์ทดลอง, ลบ, อัปเดต)."
+    ],
+    "donts": [
+      "Don't put border-l-4 side-stripe accents on chat bubbles, prompt buttons, or callouts; use top rules or full borders instead.",
+      "Don't place uppercase kickers, section numbers, or eyebrow chips above headings.",
+      "Don't render internal order UUIDs on any customer-facing page or chat card.",
+      "Don't stack multi-row sticky headers or mega-CTA footers on transactional pages (/cart, /pay, /chat).",
+      "Don't rely on html.dark tokens inside .storefront or leave photo-less product cards displaying only a category name."
+    ]
+  }
+}

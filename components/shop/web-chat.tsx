@@ -2,6 +2,7 @@
 
 import { useEveAgent } from "eve/react";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ChatMarkdown } from "@/components/shop/chat-markdown";
@@ -63,11 +64,17 @@ export function WebChat({
   const { error, messages, newSession, send, status } = useEveAgent({ prewarm: false });
   const [draft, setDraft] = useState("");
   const [pending, setPending] = useState(false);
+  const lastAssistantRef = useRef<HTMLDivElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const busy = pending || status === "busy" || status === "resuming";
 
   useEffect(() => {
     if (messages.length === 0 && !busy) return;
+    const lastMessage = messages[messages.length - 1];
+    if (!busy && lastMessage && lastMessage.role !== "user" && lastAssistantRef.current) {
+      lastAssistantRef.current.scrollIntoView({ block: "start" });
+      return;
+    }
     endRef.current?.scrollIntoView({ block: "end" });
   }, [messages, busy]);
 
@@ -90,7 +97,7 @@ export function WebChat({
   return (
     <div
       className={cn(
-        "desk-grid relative flex min-h-0 flex-1 flex-col overflow-hidden border border-rule",
+        "desk-grid relative flex min-h-0 flex-1 flex-col overflow-hidden border border-ink/25",
         className,
       )}
     >
@@ -99,34 +106,48 @@ export function WebChat({
       <span aria-hidden className="desk-crop-mark desk-crop-bl" />
       <span aria-hidden className="desk-crop-mark desk-crop-br" />
 
-      <div className="flex shrink-0 items-center justify-between gap-3 border-b border-rule bg-paper px-3 py-2.5 sm:px-4">
-        <p className="label-mono flex items-center gap-2 text-graphite">
-          <span className="inline-block size-1.5 bg-hivis" />
-          <span>THREAD · LIVE</span>
-          {modelLine ? <span className="hidden text-graphite md:inline">· {modelLine}</span> : null}
-        </p>
+      <div className="flex shrink-0 items-center justify-between gap-3 border-b border-ink/20 bg-paper px-3 py-2 sm:px-4">
+        <div className="flex min-w-0 items-center gap-2 text-sm text-soot">
+          <span aria-hidden className="inline-block size-2 shrink-0 bg-hivis" />
+          <span className="font-medium text-ink">ผู้ช่วยร้านค้า</span>
+          {modelLine ? (
+            <span className="hidden truncate font-mono text-xs text-graphite md:inline">
+              ({modelLine})
+            </span>
+          ) : null}
+        </div>
         {messages.length > 0 ? (
           <Button
+            className="h-11 min-h-11 gap-1.5 rounded-none px-2.5 font-sans text-sm font-medium text-soot hover:bg-chalk hover:text-ink"
             onClick={() => newSession()}
             size="none"
             type="button"
             variant="plain"
-            className="label-mono h-11 px-2 text-graphite hover:text-hivis"
           >
-            เริ่มใหม่
+            <RotateCcw aria-hidden className="size-4" />
+            <span>เริ่มใหม่</span>
           </Button>
-        ) : null}
+        ) : (
+          <span className="font-mono text-xs font-medium text-graphite">TH / EN</span>
+        )}
       </div>
 
       {setupNote}
 
-      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-3 py-4 sm:px-5">
+      <div
+        aria-label="ประวัติการสนทนา"
+        aria-live="polite"
+        aria-relevant="additions text"
+        className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-3 py-4 sm:px-5"
+        role="log"
+      >
         {messages.length === 0 ? (
           <div>
-            <p className="label-mono mb-2 text-hivis">EMPTY SHEET</p>
-            <h2 className="font-display text-2xl leading-tight font-bold text-ink">เริ่มจากคำถามสั้นๆ</h2>
-            <p className="mt-2 max-w-xl text-base leading-relaxed text-graphite">
-              พิมพ์ภาษาไทยหรืออังกฤษได้ ถามสินค้า ใส่ตะกร้า หรือสร้างออเดอร์ทดลองได้จากแชทนี้
+            <h2 className="font-display text-xl leading-snug font-bold text-ink sm:text-2xl">
+              เริ่มจากคำถามสั้นๆ
+            </h2>
+            <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-pretty text-soot sm:text-base">
+              พิมพ์ภาษาไทยหรืออังกฤษได้ ถามสินค้า เทียบราคา ใส่ตะกร้า หรือสร้างออเดอร์ทดลอง
             </p>
             <ul className="mt-3 grid gap-2 sm:grid-cols-2">
               {SUGGESTED_PROMPTS.map((prompt) => (
@@ -139,7 +160,7 @@ export function WebChat({
                     type="button"
                     variant="store-prompt"
                   >
-                    <span className="block text-ink">{prompt.th}</span>
+                    <span className="block font-medium text-ink">{prompt.th}</span>
                     <span className="block text-sm text-graphite">{prompt.en}</span>
                   </Button>
                 </li>
@@ -147,7 +168,7 @@ export function WebChat({
             </ul>
           </div>
         ) : (
-          messages.map((message) => {
+          messages.map((message, index) => {
             const text = messageText(message.parts);
             const tools = toolPartsOf(message.parts);
             const captions = uniqueToolCaptions(tools);
@@ -158,18 +179,28 @@ export function WebChat({
               return null;
             }
             const isUser = message.role === "user";
+            const isLatestAssistant = !isUser && index === messages.length - 1;
+
             return (
-              <div className={cn("flex max-w-2xl flex-col gap-1.5", isUser && "ml-auto w-full")} key={message.id}>
-                <p className={cn("label-mono text-graphite", isUser && "text-right")}>{isUser ? "YOU" : "SHOP"}</p>
+              <div
+                className={cn("flex max-w-2xl flex-col gap-1.5", isUser && "ml-auto w-full")}
+                key={message.id}
+                ref={isLatestAssistant ? lastAssistantRef : undefined}
+              >
+                <p className={cn("store-label text-graphite", isUser && "text-right")}>
+                  {isUser ? "คุณ" : "ร้านค้า"}
+                </p>
                 <div
                   className={cn(
                     isUser
-                      ? "ml-8 bg-ink px-4 py-3 text-paper"
-                      : "mr-8 border border-rule border-l-4 border-l-hivis bg-paper px-4 py-3 text-ink",
+                      ? "ml-8 bg-blueprint px-4 py-3 text-paper"
+                      : "mr-8 border border-ink/20 border-t-2 border-t-ink bg-paper px-4 py-3 text-ink",
                   )}
                 >
                   {captions.length > 0 ? (
-                    <p className="label-mono mb-2 text-graphite">{captions.join(" · ")}</p>
+                    <p className="mb-2 inline-block border border-ink/20 bg-chalk px-2 py-0.5 text-sm font-medium text-soot">
+                      {captions.join(" · ")}
+                    </p>
                   ) : null}
                   {text ? <ChatMarkdown text={text} /> : null}
                 </div>
@@ -180,8 +211,8 @@ export function WebChat({
                     ))}
                   </div>
                 ) : null}
-                {carts.map((cart, index) => (
-                  <div className="mr-8" key={`cart-${message.id}-${index}`}>
+                {carts.map((cart, cartIndex) => (
+                  <div className="mr-8" key={`cart-${message.id}-${cartIndex}`}>
                     <ChatCartCard cart={cart} />
                   </div>
                 ))}
@@ -196,14 +227,14 @@ export function WebChat({
         )}
         {busy ? (
           <div className="flex max-w-2xl flex-col gap-1.5" aria-live="polite">
-            <p className="label-mono text-graphite">SHOP</p>
-            <div className="mr-8 flex items-center gap-3 border border-rule border-l-4 border-l-hivis bg-paper px-4 py-3">
-              <span className="flex items-center gap-1">
+            <p className="store-label text-graphite">ร้านค้า</p>
+            <div className="mr-8 flex items-center gap-3 border border-ink/20 border-t-2 border-t-ink bg-paper px-4 py-3">
+              <span aria-hidden className="flex items-center gap-1">
                 <span className="chat-dot" />
                 <span className="chat-dot" />
                 <span className="chat-dot" />
               </span>
-              <span className="label-mono text-graphite">กำลังพิมพ์</span>
+              <span className="text-sm font-medium text-soot">กำลังพิมพ์...</span>
             </div>
           </div>
         ) : null}
@@ -211,30 +242,35 @@ export function WebChat({
       </div>
 
       {error ? (
-        <p className="border-t border-rule bg-paper px-4 py-3 text-sm text-hivis" role="alert">
+        <p
+          className="shrink-0 border-t border-destructive bg-destructive-subtle px-4 py-3 text-sm font-medium text-destructive"
+          role="alert"
+        >
           {error.message}
         </p>
       ) : null}
 
-      <form className="shrink-0 border-t-2 border-ink bg-paper px-3 py-3 sm:px-4" onSubmit={onSubmit}>
-        <div className="mb-1 flex items-baseline justify-between gap-3">
-          <p className="label-mono text-graphite">MESSAGE</p>
-          <p className="label-mono hidden text-graphite sm:block">TH / EN</p>
-        </div>
-        <div className="flex items-end gap-2">
+      <form className="shrink-0 border-t-2 border-ink bg-paper px-3 py-2.5 sm:px-4 sm:py-3" onSubmit={onSubmit}>
+        <div className="flex items-center gap-2">
           <Input
             aria-label="Message"
-            className="h-12 min-h-11 flex-1 rounded-none border-0 border-b-2 border-ink bg-transparent px-1 shadow-none focus-visible:border-hivis focus-visible:ring-0"
+            className="h-11 min-h-11 flex-1 rounded-none border border-ink bg-chalk px-3 text-sm text-ink shadow-none placeholder:text-graphite placeholder:opacity-100 focus-visible:border-blueprint focus-visible:ring-0 dark:bg-chalk dark:disabled:bg-paper"
             disabled={!liveTurnsEnabled || busy}
             onChange={(event) => setDraft(event.target.value)}
             placeholder={
               liveTurnsEnabled
-                ? "พิมพ์ภาษาไทยหรืออังกฤษ / Type in Thai or English"
+                ? "พิมพ์ข้อความ (ไทย หรือ English)"
                 : "ยังตั้งค่าโมเดลไม่ครบ จึงส่งข้อความไม่ได้"
             }
             value={draft}
           />
-          <Button disabled={!liveTurnsEnabled || busy || draft.trim().length === 0} size="store" type="submit" variant="store">
+          <Button
+            className="shrink-0 px-3 sm:px-5"
+            disabled={!liveTurnsEnabled || busy || draft.trim().length === 0}
+            size="store"
+            type="submit"
+            variant="store"
+          >
             ส่ง / Send
           </Button>
         </div>

@@ -9,16 +9,60 @@
 }
 
 .storefront {
-  --shop-chrome-height: 14.75rem;
+  color-scheme: light;
+  --background: var(--paper);
+  --foreground: var(--ink);
+  --card: var(--chalk);
+  --card-foreground: var(--ink);
+  --popover: var(--chalk);
+  --popover-foreground: var(--ink);
+  --primary: var(--ink);
+  --primary-foreground: var(--paper);
+  --secondary: var(--chalk);
+  --secondary-foreground: var(--ink);
+  --muted: var(--chalk);
+  --muted-foreground: var(--graphite);
+  --accent: var(--hivis);
+  --accent-foreground: var(--ink);
+  --destructive: #9b1c1c;
+  --destructive-border: rgb(155 28 28 / 38%);
+  --destructive-subtle: rgb(155 28 28 / 10%);
+  --success: #1b5e32;
+  --warning: var(--marker);
+  --border: var(--rule);
+  --input: rgb(14 14 14 / 32%);
+  --ring: var(--blueprint);
+  --shop-chrome-height: 4.25rem;
   min-height: 100vh;
   color: var(--ink);
   background-color: var(--paper);
   background-image:
-    radial-gradient(circle at 25% 110%, color-mix(in srgb, var(--hivis) 4%, transparent) 0, transparent 45%),
-    linear-gradient(rgb(14 14 14 / 3.5%) 1px, transparent 1px),
-    linear-gradient(90deg, rgb(14 14 14 / 3.5%) 1px, transparent 1px);
-  background-size: auto, 48px 48px, 48px 48px;
-  background-position: 0 0, -1px -1px, -1px -1px;
+    linear-gradient(color-mix(in srgb, var(--ink) 3.5%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--ink) 3.5%, transparent) 1px, transparent 1px);
+  background-size: 48px 48px, 48px 48px;
+  background-position: -1px -1px, -1px -1px;
+  accent-color: var(--blueprint);
+  caret-color: var(--hivis-ink);
+}
+
+.storefront ::selection {
+  background-color: var(--marker);
+  color: var(--ink);
+}
+
+.storefront input::placeholder,
+.storefront textarea::placeholder {
+  color: var(--graphite);
+  opacity: 1;
+}
+
+.storefront a:focus-visible,
+.storefront button:focus-visible,
+.storefront input:focus-visible,
+.storefront select:focus-visible,
+.storefront textarea:focus-visible {
+  outline: 2px solid var(--blueprint);
+  outline-offset: 2px;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -45,8 +89,8 @@
   pointer-events: none;
   opacity: 0.1;
   background-image:
-    linear-gradient(color-mix(in srgb, var(--paper) 40%, transparent) 1px, transparent 1px),
-    linear-gradient(90deg, color-mix(in srgb, var(--paper) 40%, transparent) 1px, transparent 1px);
+    linear-gradient(color-mix(in srgb, currentColor 40%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, currentColor 40%, transparent) 1px, transparent 1px);
   background-size: 20px 20px;
 }
 
@@ -57,16 +101,39 @@
 
 @media (min-width: 768px) {
   .storefront {
-    --shop-chrome-height: 11.5rem;
+    --shop-chrome-height: 4.75rem;
   }
 }
 
 .desk-grid {
   background-color: var(--chalk);
   background-image:
-    linear-gradient(color-mix(in srgb, var(--blueprint) 8%, transparent) 1px, transparent 1px),
-    linear-gradient(90deg, color-mix(in srgb, var(--blueprint) 8%, transparent) 1px, transparent 1px);
+    linear-gradient(color-mix(in srgb, var(--blueprint) 7%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--blueprint) 7%, transparent) 1px, transparent 1px);
   background-size: 28px 28px;
+}
+
+.slip-perforated {
+  background-image: repeating-linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--ink) 28%, transparent) 0 6px,
+    transparent 6px 12px
+  );
+  background-size: 100% 1px;
+  background-repeat: no-repeat;
+  background-position: bottom;
+}
+
+.cat-scroll-fade {
+  mask-image: linear-gradient(to right, black 0%, black calc(100% - 2.5rem), transparent 100%);
+  -webkit-mask-image: linear-gradient(to right, black 0%, black calc(100% - 2.5rem), transparent 100%);
+}
+
+@media (min-width: 1024px) {
+  .cat-scroll-fade {
+    mask-image: none;
+    -webkit-mask-image: none;
+  }
 }
 
 .desk-crop-mark {
