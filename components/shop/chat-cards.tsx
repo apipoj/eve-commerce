@@ -87,9 +87,19 @@ export function ChatProductCard({ product }: { product: ChatProduct }) {
         </Link>
         <div aria-live="polite" className="w-full" role="status">
           {status ? (
-            <p className={cn("mt-1 text-sm font-medium", status.ok ? "text-success" : "text-destructive")}>
-              {status.text}
-            </p>
+            <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
+              <p className={cn("text-sm font-medium", status.ok ? "text-success" : "text-destructive")}>
+                {status.text}
+              </p>
+              {status.ok ? (
+                <Link
+                  className="inline-flex min-h-11 items-center text-sm font-semibold text-hivis-ink underline underline-offset-4 hover:text-ink"
+                  href="/cart"
+                >
+                  ไปที่ตะกร้า
+                </Link>
+              ) : null}
+            </div>
           ) : null}
         </div>
       </div>

@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ChatMarkdown } from "@/components/shop/chat-markdown";
 import { ChatCartCard, ChatOrderCard, ChatProductCard } from "@/components/shop/chat-cards";
+import { DemoStamp } from "@/components/shop/demo-stamp";
 import { cn } from "@/lib/class-names";
 import {
   cartsFromTools,
@@ -33,9 +34,9 @@ const SUGGESTED_PROMPTS = [
     send: "ใส่ผ้าขนหนูอาบน้ำฝ้ายในตะกร้าหนึ่งผืน",
   },
   {
-    th: "สร้างออเดอร์ทดลอง แล้วขอลิงก์ชำระเงิน",
-    en: "Place a demo order and send the pay link.",
-    send: "สร้างออเดอร์ทดลอง ส่งที่ 123 Sukhumvit Road, Khlong Toei, Bangkok 10110 แล้วขอลิงก์ชำระเงิน",
+    th: "สร้างออเดอร์ทดลอง ส่งที่ 123 ถนนสุขุมวิท แขวงคลองเตย กรุงเทพฯ 10110 แล้วขอลิงก์ชำระเงิน",
+    en: "Place a demo order to 123 Sukhumvit Rd, Khlong Toei, Bangkok 10110 and send the pay link.",
+    send: "สร้างออเดอร์ทดลอง ส่งที่ 123 ถนนสุขุมวิท แขวงคลองเตย กรุงเทพฯ 10110 แล้วขอลิงก์ชำระเงิน",
   },
 ] as const;
 
@@ -106,19 +107,24 @@ export function WebChat({
       <span aria-hidden className="desk-crop-mark desk-crop-bl" />
       <span aria-hidden className="desk-crop-mark desk-crop-br" />
 
-      <div className="flex shrink-0 items-center justify-between gap-3 border-b border-ink/20 bg-paper px-3 py-2 sm:px-4">
-        <div className="flex min-w-0 items-center gap-2 text-sm text-soot">
-          <span aria-hidden className="inline-block size-2 shrink-0 bg-hivis" />
-          <span className="font-medium text-ink">ผู้ช่วยร้านค้า</span>
+      <div className="flex min-h-12 shrink-0 items-center justify-between gap-2 border-b border-ink/20 bg-paper px-3 py-1.5 sm:px-4 sm:py-2">
+        <div className="flex min-w-0 items-center gap-2">
+          <h1 className="font-display truncate text-base leading-tight font-bold tracking-tight text-ink sm:text-xl">
+            แชทเว็บ
+          </h1>
+          <DemoStamp compact label="ทดลองสั่งซื้อเท่านั้น" shortLabel="ทดลอง" />
+          <span className="hidden truncate text-sm text-soot md:inline">
+            ผู้ช่วยร้านค้า
+          </span>
           {modelLine ? (
-            <span className="hidden truncate font-mono text-xs text-graphite md:inline">
+            <span className="hidden truncate font-mono text-xs text-graphite lg:inline">
               ({modelLine})
             </span>
           ) : null}
         </div>
         {messages.length > 0 ? (
           <Button
-            className="h-11 min-h-11 gap-1.5 rounded-none px-2.5 font-sans text-sm font-medium text-soot hover:bg-chalk hover:text-ink"
+            className="h-11 min-h-11 shrink-0 gap-1.5 rounded-none px-2.5 font-sans text-sm font-medium text-soot hover:bg-chalk hover:text-ink"
             onClick={() => newSession()}
             size="none"
             type="button"
@@ -128,7 +134,7 @@ export function WebChat({
             <span>เริ่มใหม่</span>
           </Button>
         ) : (
-          <span className="font-mono text-xs font-medium text-graphite">TH / EN</span>
+          <span className="shrink-0 font-mono text-xs font-medium text-graphite">TH / EN</span>
         )}
       </div>
 
@@ -136,7 +142,6 @@ export function WebChat({
 
       <div
         aria-label="ประวัติการสนทนา"
-        aria-live="polite"
         aria-relevant="additions text"
         className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-3 py-4 sm:px-5"
         role="log"
@@ -151,9 +156,9 @@ export function WebChat({
             </p>
             <ul className="mt-3 grid gap-2 sm:grid-cols-2">
               {SUGGESTED_PROMPTS.map((prompt) => (
-                <li key={prompt.th}>
+                <li className="flex" key={prompt.th}>
                   <Button
-                    className="w-full"
+                    className="h-full w-full items-start justify-start"
                     disabled={!liveTurnsEnabled || busy}
                     onClick={() => void sendText(prompt.send)}
                     size="prompt"
@@ -226,7 +231,7 @@ export function WebChat({
           })
         )}
         {busy ? (
-          <div className="flex max-w-2xl flex-col gap-1.5" aria-live="polite">
+          <div className="flex max-w-2xl flex-col gap-1.5" role="status">
             <p className="store-label text-graphite">ร้านค้า</p>
             <div className="mr-8 flex items-center gap-3 border border-ink/20 border-t-2 border-t-ink bg-paper px-4 py-3">
               <span aria-hidden className="flex items-center gap-1">
@@ -254,7 +259,7 @@ export function WebChat({
         <div className="flex items-center gap-2">
           <Input
             aria-label="Message"
-            className="h-11 min-h-11 flex-1 rounded-none border border-ink bg-chalk px-3 text-sm text-ink shadow-none placeholder:text-graphite placeholder:opacity-100 focus-visible:border-blueprint focus-visible:ring-0 dark:bg-chalk dark:disabled:bg-paper"
+            className="h-11 min-h-11 flex-1 rounded-none border border-ink bg-chalk px-3 text-base text-ink shadow-none placeholder:text-graphite placeholder:opacity-100 focus-visible:border-blueprint focus-visible:ring-0 md:text-sm dark:bg-chalk dark:disabled:bg-paper"
             disabled={!liveTurnsEnabled || busy}
             onChange={(event) => setDraft(event.target.value)}
             placeholder={

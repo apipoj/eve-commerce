@@ -105,32 +105,32 @@ Eve Commerce preserves its oCommerce-inspired editorial-industrial palette (warm
 The system is always light on customer-facing storefront routes, locking its semantic tokens inside `.storefront` so a visitor's dark OS setting never washes out stock indicators, placeholders, or error text. Every interactive control meets a 44px touch-target floor, every Thai label stays at 14px or larger in IBM Plex Sans Thai without wide uppercase tracking, and focus states use a high-contrast blueprint outline.
 
 **Key Characteristics:**
-- Products above the fold on both 1280px desktop and 360px phones, with a single category filter bar and 2-column phone grid.
-- Price-tag specimen plates for photo-less items that display SKU, category band, product name, and THB price directly on the plate.
+- Products above the fold on both 1280px desktop and 360px phones, with a single category filter bar, 2-column phone grid, and one unified card footer anatomy across photo and plate tiles.
+- Calm warm-paper price-tag plates for the 22 photo-less items, marked only by a thin top category band, matching ink SKU chip, Thai product name, and tabular-mono price so the 8 real photographs lead the grid.
 - Dashed-rule order slips for `/cart`, `/pay/[token]`, and `/pay/demo` with compact footers that keep focus on checkout.
-- One consistent registration-style DEMO stamp across header, cart, pay, paid, and chat at every viewport width.
+- One consistent ink-on-marker DEMO stamp across header (visible at 360px and 1280px), merged chat desk header, cart, pay, paid slips, and footers.
 - Sharp zero-radius geometry, blueprint crop marks on primary product media and the chat desk, and zero side-stripe accent bars.
 
 ## Colors
 
-Warm industrial paper neutrals anchor the screen, while blueprint navy handles structure and focus, marker yellow and hivis orange carry action and DEMO stamps, and burnt hivis-ink handles orange text links.
+Warm industrial paper neutrals anchor the screen, while blueprint navy handles structure and focus, marker yellow carries every DEMO stamp, hivis orange handles high-salience action fills, and burnt hivis-ink handles orange text links.
 
 ### Primary
-- **Ink** (`#0e0e0e`): Primary headings, primary button fill (`store`), borders, and high-contrast text on paper, chalk, hivis, and marker surfaces.
-- **Hi-Vis Orange** (`#ff5a1f`): Fill-only high-salience action color (`store-accent`, hover fill on `store`, DEMO stamp badge, cart count badge). Always paired with Ink text (6.2:1 contrast).
-- **Hi-Vis Ink** (`#ad3000`): Accessible darker orange for inline links, active accents, and hover link states on paper and chalk (5.4:1+ contrast).
+- **Ink** (`#0e0e0e`): Primary headings, primary button fill (`store`), borders, SKU chips, and high-contrast text on paper, chalk, hivis, and marker surfaces.
+- **Hi-Vis Orange** (`#ff5a1f`): Fill-only high-salience action color (`store-accent`, hover fill on `store`, cart count badge, kitchen category plate band). Always paired with Ink text (6.2:1 contrast).
+- **Hi-Vis Ink** (`#ad3000`): Accessible darker orange for inline links, active accents, grocery category plate band, and hover link states on paper and chalk (5.4:1+ contrast).
 
 ### Secondary
-- **Blueprint Navy** (`#1e3a5f`): Active sort controls, user chat bubbles, paid receipt header bar, top rule on prompt cards, and keyboard focus outlines across the storefront (9.6:1 contrast on paper).
+- **Blueprint Navy** (`#1e3a5f`): Active sort controls, user chat bubbles, paid receipt header bar, top rule on prompt cards, home category plate band, and keyboard focus outlines across the storefront (9.6:1 contrast on paper).
 
 ### Tertiary
-- **Marker Yellow** (`#ffb800`): Compact DEMO header and chat stamps, paid-state DEMO badge, personal-care price-tag plates, and text selection highlight. Always paired with Ink text (11.4:1 contrast).
+- **Marker Yellow** (`#ffb800`): The single unified DEMO stamp background across header, chat, cart, pay, paid slips, and footers, plus personal-care category plate band and text selection highlight. Always paired with Ink text (11.4:1 contrast).
 
 ### Neutral
-- **Paper** (`#efe9dd`): Page ground with a subtle 48px drafting grid, sticky header ground, and recessed slip total bands.
+- **Paper** (`#efe9dd`): Page ground with a subtle 48px drafting grid, sticky header ground, calm surface for photo-less product plates, and recessed slip total bands.
 - **Chalk** (`#f8f4ea`): Primary surface for product cards, order slips, inputs, and chat desk background.
-- **Soot** (`#2a2a2a`): Supporting body copy and dark grocery price-tag plates.
-- **Graphite** (`#4f4d48`): Secondary metadata, English subtitles, and 100%-opacity input placeholders (7.1:1 contrast on paper).
+- **Soot** (`#2a2a2a`): Supporting body copy and outdoor category plate band.
+- **Graphite** (`#4f4d48`): Secondary metadata, English subtitles, baby category plate band, and 100%-opacity input placeholders (7.1:1 contrast on paper).
 - **Concrete** (`#c8c2b5`): Structural muted tone reserved for non-text accents only.
 
 ### Semantic
@@ -171,7 +171,7 @@ A centered 7xl (`1280px`) container with 12px mobile (`px-3`) and 24px tablet-up
 - **Product `/shop/[id]`**: 12-column split (6 media, 6 specs and purchase controls) stacking cleanly on phones.
 - **Cart `/cart`**: 12-column split (7 itemized cart list, 5 order summary slip) with compact footer.
 - **Payment `/pay/[token]` and `/pay/demo`**: Centered `max-w-2xl` single-column order slip with compact footer.
-- **Web Chat `/chat`**: Full-viewport `max-w-5xl` blueprint desk with no footer below the fold.
+- **Web Chat `/chat`**: Full-viewport `max-w-5xl` blueprint desk with a single merged desk header row (`แชทเว็บ` + compact `DEMO` stamp + `เริ่มใหม่`/`TH / EN`) and no footer below the fold.
 
 ## Elevation & Depth
 
@@ -196,17 +196,20 @@ Every container, button, input, stamp, and badge uses sharp `0px` corners (`roun
 - **Prompt (`store-prompt`):** `paper` card button with `1px` neutral border and `2px blueprint` top rule (no left side-stripe), stacking Thai prompt above English translation.
 
 ### Inputs / Fields
-- **Style:** Sharp `0px` corners, `44px` minimum height, `1px ink` border, `paper` or `chalk` background, `14px` text, `graphite` placeholder at full `100%` opacity.
+- **Style:** Sharp `0px` corners, `44px` minimum height, `1px ink` border, `paper` or `chalk` background, `16px` (`text-base`) text on mobile stepping to `14px` (`md:text-sm`) from `768px` up to prevent iOS focus zoom, and `graphite` placeholder at full `100%` opacity.
 - **Focus:** `2px solid blueprint` outline with `2px` offset (9.6:1 contrast on light surfaces).
 
 ### Price-Tag Product Plate (`ProductPlate`)
-Used for the 22 catalog items without photographs. Each square plate opens with a colored top header strip carrying the SKU and a `DEMO` registration ring, followed by the Thai category label, bold Bai Jamjuree product title, and bottom tabular-mono THB price bar. Supports `card`, `detail`, and `compact` (thumbnail) scales.
+Used for the 22 catalog items without photographs. Every plate shares one calm `paper` surface with a subtle drafting grid and a single thin top category color band (6px on cards, 8px on detail, 4px on compact thumbnails) so real product photos lead the grid.
+- **Card (`variant="card"`):** Thin category band, matching `ink` SKU chip at top-left, Thai product name, and bottom tabular-mono price without redundant `THB` text or per-tile `DEMO` rings. Both photo cards and plate cards share one unified footer anatomy on `/shop` (category, Thai name, English name, price row, stock with unit, and `ดูสินค้า`).
+- **Detail (`variant="detail"`):** Architectural category specimen showing the thin category band, `ink` SKU chip, department code, geometric crosshair mark, and category name without repeating the product title or price beside the PDP header.
+- **Compact (`variant="compact"`):** Small square thumbnail for cart rows and chat cards with a 4px category band, SKU chip, and price or category code.
 
 ### Demo Stamp (`DemoStamp`)
-One shared component rendering either a compact inline `DEMO` yellow tag (chat header) or a full-width slip header bar (`hivis` badge on `paper` for unpaid/cart, `marker` badge on `blueprint` for paid). Never hidden on mobile.
+One shared component and one unified color treatment (`ink` text on `marker` yellow) everywhere across the site: compact `DEMO` tag in the sticky header (visible below `640px` too), compact inline stamp in the merged chat desk header, full-width slip header bars on cart, pay, and paid slips (`paper` bar for unpaid/cart, `blueprint` bar for paid, both carrying the `marker` DEMO badge), and footer stamps. Never hidden on mobile.
 
 ### Navigation
-Single-row sticky header with brand mark, desktop search bar (expandable mobile search drawer behind a 44px icon button on phones), cart button with high-contrast count badge, and labeled chat button (`แชท` on phones, `แชทเว็บ` on desktop). Category filtering lives once on `/shop`.
+Single-row sticky header preceded by a keyboard skip link (`ข้ามไปเนื้อหา`), carrying the brand mark with always-visible compact `DEMO` badge, desktop search bar (expandable mobile search drawer behind a 44px icon button on phones), cart button with high-contrast count badge, and labeled chat button (`แชท` on phones, `แชทเว็บ` on desktop). Category filtering lives once on `/shop`. Cart item rows reuse the PDP quantity stepper styling inside the existing `updateCartItemAction` form alongside `อัปเดต` and `ลบ`.
 
 ## Do's and Don'ts
 

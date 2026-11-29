@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ArrowLeft, MessageSquare, Trash2 } from "lucide-react";
+import { CartQuantityStepper } from "@/components/shop/cart-quantity-stepper";
 import { DemoStamp } from "@/components/shop/demo-stamp";
 import { ProductThumb } from "@/components/shop/product-media";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -115,18 +116,11 @@ export default async function CartPage({
                   <div className="flex flex-wrap items-center justify-between gap-2 border-t border-ink/10 pt-3">
                     <form action={updateCartItemAction} className="flex items-center gap-2">
                       <input name="productId" type="hidden" value={item.productId} />
-                      <label className="sr-only" htmlFor={`qty-${item.productId}`}>
-                        จำนวนของ {item.nameTh}
-                      </label>
-                      <Input
-                        aria-label={`จำนวนของ ${item.nameTh}`}
-                        className="h-11 w-20 rounded-none border border-ink bg-paper text-center font-mono text-base font-semibold text-ink tabular-nums dark:bg-paper"
-                        defaultValue={String(item.quantity)}
-                        id={`qty-${item.productId}`}
-                        max={item.stock}
-                        min={1}
-                        name="quantity"
-                        type="number"
+                      <CartQuantityStepper
+                        initialQuantity={item.quantity}
+                        maxStock={item.stock}
+                        productId={item.productId}
+                        productName={item.nameTh}
                       />
                       <Button size="store" type="submit" variant="store-outline">
                         อัปเดต
@@ -175,7 +169,7 @@ export default async function CartPage({
                   ที่อยู่จัดส่ง (Delivery address) <span aria-hidden className="text-destructive">*</span>
                 </label>
                 <Input
-                  className="h-11 rounded-none border border-ink bg-paper px-3 text-sm text-ink placeholder:text-graphite placeholder:opacity-100 dark:bg-paper"
+                  className="h-11 rounded-none border border-ink bg-paper px-3 text-base text-ink placeholder:text-graphite placeholder:opacity-100 md:text-sm dark:bg-paper"
                   id="deliveryAddress"
                   name="deliveryAddress"
                   placeholder="เช่น 123 ถนนสุขุมวิท แขวงคลองเตย กรุงเทพฯ 10110"

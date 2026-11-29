@@ -2,78 +2,21 @@ import { categoryCopy, type CategoryCopy } from "@/lib/catalog/category-copy";
 import type { CatalogCategory } from "@/lib/catalog/seed-data";
 import { cn } from "@/lib/class-names";
 
-type PlateStyle = {
-  surface: string;
-  band: string;
-  muted: string;
-  price: string;
-  rule: string;
-};
-
-const plateStyles: Record<CatalogCategory, PlateStyle> = {
-  home: {
-    surface: "bg-ink text-paper",
-    band: "bg-hivis text-ink",
-    muted: "text-paper/80",
-    price: "text-marker",
-    rule: "border-paper/20",
-  },
-  kitchen: {
-    surface: "bg-blueprint text-paper",
-    band: "bg-marker text-ink",
-    muted: "text-paper/80",
-    price: "text-marker",
-    rule: "border-paper/25",
-  },
-  stationery: {
-    surface: "bg-paper text-ink",
-    band: "bg-ink text-paper",
-    muted: "text-soot",
-    price: "text-ink",
-    rule: "border-ink/20",
-  },
-  "personal-care": {
-    surface: "bg-marker text-ink",
-    band: "bg-ink text-paper",
-    muted: "text-ink",
-    price: "text-ink",
-    rule: "border-ink/25",
-  },
-  cleaning: {
-    surface: "bg-chalk text-ink",
-    band: "bg-blueprint text-paper",
-    muted: "text-soot",
-    price: "text-blueprint",
-    rule: "border-ink/20",
-  },
-  grocery: {
-    surface: "bg-soot text-paper",
-    band: "bg-marker text-ink",
-    muted: "text-paper/80",
-    price: "text-marker",
-    rule: "border-paper/20",
-  },
-  outdoor: {
-    surface: "bg-chalk text-ink",
-    band: "bg-hivis text-ink",
-    muted: "text-soot",
-    price: "text-ink",
-    rule: "border-ink/20",
-  },
-  baby: {
-    surface: "bg-paper text-ink",
-    band: "bg-blueprint text-paper",
-    muted: "text-soot",
-    price: "text-blueprint",
-    rule: "border-ink/20",
-  },
+const categoryBandColor: Record<CatalogCategory, string> = {
+  home: "bg-blueprint",
+  kitchen: "bg-hivis",
+  stationery: "bg-ink",
+  "personal-care": "bg-marker",
+  cleaning: "bg-success",
+  grocery: "bg-hivis-ink",
+  outdoor: "bg-soot",
+  baby: "bg-graphite",
 };
 
 export function ProductPlate({
   category,
   sku,
   title,
-  subtitle,
   priceThb,
   variant = "card",
   className,
@@ -87,93 +30,114 @@ export function ProductPlate({
   className?: string;
 }) {
   const copy: CategoryCopy = categoryCopy[category];
-  const style = plateStyles[category];
+  const bandColor = categoryBandColor[category];
+  const displaySku = sku ?? `${copy.code}-${copy.index}`;
 
   if (variant === "compact") {
     return (
       <div
         className={cn(
-          "relative flex aspect-square flex-col justify-between overflow-hidden p-2",
-          style.surface,
+          "relative flex aspect-square flex-col overflow-hidden bg-paper text-ink",
           className,
         )}
       >
         <div aria-hidden className="plate-grid absolute inset-0" />
-        <span className={cn("relative self-start px-1 py-0.5 font-mono text-xs leading-none font-bold", style.band)}>
-          {sku ?? copy.code}
-        </span>
-        <div className="relative">
+        <div aria-hidden className={cn("relative h-1 w-full shrink-0", bandColor)} />
+        <div className="relative flex flex-1 flex-col justify-between p-1.5">
+          <span className="self-start bg-ink px-1 py-0.5 font-mono text-xs leading-none font-semibold text-paper tabular-nums">
+            {sku ?? copy.code}
+          </span>
           {priceThb ? (
-            <p className={cn("font-mono text-xs leading-tight font-bold tabular-nums", style.price)}>
+            <p className="font-mono text-xs leading-tight font-bold text-ink tabular-nums">
               {priceThb}
             </p>
           ) : (
-            <p className="font-mono text-xs leading-tight font-bold">{copy.code}</p>
+            <p className="font-mono text-xs leading-tight font-bold text-graphite">{copy.code}</p>
           )}
         </div>
       </div>
     );
   }
 
-  const isDetail = variant === "detail";
+  if (variant === "detail") {
+    return (
+      <div
+        className={cn(
+          "relative flex aspect-square flex-col overflow-hidden bg-paper text-ink",
+          className,
+        )}
+      >
+        <div aria-hidden className="plate-grid absolute inset-0" />
+        <div aria-hidden className={cn("relative h-2 w-full shrink-0", bandColor)} />
+
+        <div className="relative flex flex-1 flex-col justify-between p-6 sm:p-8">
+          <div className="flex items-center justify-between gap-2">
+            <span className="border border-ink bg-ink px-2 py-1 font-mono text-xs leading-none font-semibold text-paper tabular-nums">
+              {displaySku}
+            </span>
+            <span className="font-mono text-xs font-medium tracking-wider text-graphite uppercase tabular-nums">
+              {copy.code} / {copy.index}
+            </span>
+          </div>
+
+          <div className="my-auto flex flex-col items-center py-6 text-center">
+            <svg
+              aria-hidden
+              className="mb-4 size-16 text-ink/25 sm:size-20"
+              fill="none"
+              viewBox="0 0 80 80"
+            >
+              <rect height="64" stroke="currentColor" strokeWidth="1.5" width="64" x="8" y="8" />
+              <line stroke="currentColor" strokeDasharray="4 4" strokeWidth="1" x1="8" x2="72" y1="40" y2="40" />
+              <line stroke="currentColor" strokeDasharray="4 4" strokeWidth="1" x1="40" x2="40" y1="8" y2="72" />
+              <circle cx="40" cy="40" r="10" stroke="currentColor" strokeWidth="1.5" />
+            </svg>
+            <p className="font-display text-2xl leading-snug font-bold text-ink sm:text-3xl">
+              {copy.nameTh}
+            </p>
+            <p className="mt-1 text-base text-graphite">{copy.nameEn}</p>
+          </div>
+
+          <div className="flex items-center justify-between gap-2 border-t border-ink/15 pt-3">
+            <p className="text-sm text-soot">รายการตัวอย่างในแค็ตตาล็อก (ไม่มีรูปถ่าย)</p>
+            <span className="font-mono text-xs font-medium text-graphite tabular-nums">
+              {copy.code}
+            </span>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div
       className={cn(
-        "relative flex aspect-square flex-col justify-between overflow-hidden",
-        style.surface,
+        "relative flex aspect-square flex-col overflow-hidden bg-paper text-ink",
         className,
       )}
     >
       <div aria-hidden className="plate-grid absolute inset-0" />
+      <div aria-hidden className={cn("relative h-1.5 w-full shrink-0", bandColor)} />
 
-      <div className={cn("relative flex items-center justify-between gap-2 px-3 py-2 sm:px-4", style.band)}>
-        <span className="font-mono text-xs leading-none font-bold tracking-wider uppercase tabular-nums">
-          {sku ?? `${copy.code}-${copy.index}`}
+      <div className="relative flex flex-1 flex-col justify-between px-3 pt-1.5 pb-3 sm:pb-3.5">
+        <span className="self-start border border-ink bg-ink px-1.5 py-0.5 font-mono text-xs leading-none font-semibold text-paper tabular-nums">
+          {displaySku}
         </span>
-        <span className="inline-flex items-center gap-1.5 font-mono text-xs leading-none font-bold uppercase">
-          <span>DEMO</span>
-          <svg aria-hidden className="size-3" fill="none" viewBox="0 0 12 12">
-            <circle cx="6" cy="6" r="4" stroke="currentColor" strokeWidth="1.75" />
-          </svg>
-        </span>
-      </div>
 
-      <div className={cn("relative flex flex-1 flex-col justify-between", isDetail ? "p-6 sm:p-8" : "p-3 sm:p-4")}>
-        <div>
-          <p className={cn("store-label", style.muted)}>{copy.nameTh}</p>
-          <p
-            className={cn(
-              "font-display mt-1 font-bold tracking-tight",
-              isDetail
-                ? "text-3xl leading-snug sm:text-4xl"
-                : "line-clamp-3 text-base leading-snug sm:text-xl",
-            )}
-          >
-            {title ?? copy.nameTh}
-          </p>
-          {isDetail && subtitle ? (
-            <p className={cn("mt-2 text-base", style.muted)}>{subtitle}</p>
-          ) : null}
-        </div>
+        <p className="font-display my-auto line-clamp-2 pt-2 text-sm leading-snug font-bold tracking-tight text-ink sm:text-base lg:text-lg">
+          {title ?? copy.nameTh}
+        </p>
 
-        <div className={cn("mt-3 flex items-baseline justify-between gap-2 border-t pt-2.5", style.rule)}>
+        <div className="mt-2 border-t border-ink/15 pt-2">
           {priceThb ? (
-            <p
-              className={cn(
-                "font-mono font-bold tabular-nums",
-                isDetail ? "text-3xl sm:text-4xl" : "text-lg sm:text-2xl",
-                style.price,
-              )}
-            >
+            <p className="font-mono text-base leading-none font-bold text-ink tabular-nums sm:text-xl">
               {priceThb}
             </p>
           ) : (
-            <span className={cn("font-mono text-xs font-semibold uppercase", style.muted)}>
+            <span className="font-mono text-xs font-semibold text-graphite uppercase">
               {copy.code}
             </span>
           )}
-          <span className={cn("font-mono text-xs font-medium uppercase", style.muted)}>THB</span>
         </div>
       </div>
     </div>

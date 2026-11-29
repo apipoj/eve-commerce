@@ -212,55 +212,40 @@ export default async function ShopPage({
                       <ProductMedia
                         alt={product.nameTh}
                         category={cat}
-                        priceThb={priceThb}
                         productId={product.id}
                         sizes="(min-width: 1024px) 25vw, (min-width: 768px) 33vw, 50vw"
                         sku={product.sku}
-                        subtitle={product.nameEn}
-                        title={product.nameTh}
                         variant="card"
                       />
                       {hasPhoto ? (
-                        <span className="absolute top-2 left-2 border border-ink bg-ink px-1.5 py-0.5 font-mono text-xs leading-none font-semibold text-paper tabular-nums">
+                        <span className="absolute top-3 left-3 border border-ink bg-ink px-1.5 py-0.5 font-mono text-xs leading-none font-semibold text-paper tabular-nums">
                           {product.sku}
                         </span>
                       ) : null}
                     </div>
 
-                    {hasPhoto ? (
-                      <div className="flex flex-1 flex-col p-3 sm:p-4">
-                        <p className="store-label text-graphite">{catCopy.nameTh}</p>
-                        <h2 className="font-display mt-0.5 line-clamp-2 text-base leading-snug font-bold text-ink transition-colors group-hover:text-hivis-ink sm:text-lg">
-                          {product.nameTh}
-                        </h2>
-                        <p className="mt-0.5 line-clamp-1 text-sm text-graphite">{product.nameEn}</p>
-                        <div className="mt-auto flex flex-wrap items-baseline justify-between gap-2 border-t border-ink/10 pt-3">
-                          <p className="font-mono text-base font-bold text-ink tabular-nums sm:text-lg">
-                            {priceThb}
-                          </p>
+                    <div className="flex flex-1 flex-col p-3 sm:p-4">
+                      <p className="store-label text-graphite">{catCopy.nameTh}</p>
+                      <h2 className="font-display mt-0.5 line-clamp-2 text-base leading-snug font-bold text-ink transition-colors group-hover:text-hivis-ink sm:text-lg">
+                        {product.nameTh}
+                      </h2>
+                      <p className="mt-0.5 mb-3 line-clamp-1 text-sm text-graphite">
+                        {product.nameEn}
+                      </p>
+                      <div className="mt-auto border-t border-ink/10 pt-2.5">
+                        <p className="font-mono text-base font-bold text-ink tabular-nums sm:text-lg">
+                          {priceThb}
+                        </p>
+                        <div className="mt-1 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
                           <span className={cn("text-sm", inStock ? "text-success" : "text-destructive")}>
-                            {inStock ? `มีสินค้า ${product.stock}` : "หมดสต็อก"}
-                          </span>
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="flex flex-1 flex-col justify-between p-3 sm:p-4">
-                        <div>
-                          <h2 className="sr-only">{product.nameTh}</h2>
-                          <p className="line-clamp-2 text-sm font-medium text-ink transition-colors group-hover:text-hivis-ink">
-                            {product.nameEn}
-                          </p>
-                        </div>
-                        <div className="mt-3 flex flex-wrap items-baseline justify-between gap-2 border-t border-ink/10 pt-2.5">
-                          <span className={cn("text-sm", inStock ? "text-success" : "text-destructive")}>
-                            {inStock ? `มีสินค้า ${product.stock}` : "หมดสต็อก"}
+                            {inStock ? `มีสินค้า ${product.stock} ชิ้น` : "หมดสต็อก"}
                           </span>
                           <span className="text-sm font-medium text-soot transition-colors group-hover:text-hivis-ink">
                             ดูสินค้า
                           </span>
                         </div>
                       </div>
-                    )}
+                    </div>
                   </Link>
                 </li>
               );

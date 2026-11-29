@@ -33,16 +33,23 @@ export async function ShopShell({
 
   return (
     <div className="storefront flex min-h-screen flex-col">
+      <a
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[60] focus:inline-flex focus:min-h-11 focus:items-center focus:border-2 focus:border-blueprint focus:bg-paper focus:px-4 focus:text-sm focus:font-semibold focus:text-ink"
+        href="#main-content"
+      >
+        ข้ามไปเนื้อหา
+      </a>
+
       <header className="sticky top-0 z-50 border-b border-ink/20 bg-paper">
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-3 sm:px-6 md:h-[4.5rem] md:gap-6">
+        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-1 px-2.5 sm:gap-2 sm:px-6 md:h-[4.5rem] md:gap-6">
           <Link
-            className="inline-flex min-h-11 shrink-0 items-center gap-2 text-ink transition-colors hover:text-hivis-ink"
+            className="inline-flex min-h-11 shrink-0 items-center gap-1 text-ink transition-colors hover:text-hivis-ink sm:gap-2"
             href="/shop"
           >
-            <span className="font-display text-lg font-bold tracking-tight sm:text-2xl">
+            <span className="font-display text-[15px] font-bold tracking-tight sm:text-2xl">
               Eve Commerce
             </span>
-            <span className="hidden border border-ink bg-marker px-1.5 py-0.5 font-mono text-xs leading-none font-bold text-ink sm:inline-block">
+            <span className="inline-block shrink-0 border border-ink bg-marker px-1 py-0.5 font-mono text-xs leading-none font-bold text-ink sm:px-1.5">
               DEMO
             </span>
           </Link>
@@ -52,7 +59,7 @@ export async function ShopShell({
               <Search aria-hidden className="ml-3 size-4 shrink-0 text-graphite" />
               <Input
                 aria-label="ค้นหาสินค้า"
-                className="h-11 min-h-11 flex-1 rounded-none border-0 bg-transparent px-2.5 text-sm text-ink shadow-none placeholder:text-graphite placeholder:opacity-100 focus-visible:border-0 focus-visible:ring-0 dark:bg-transparent"
+                className="h-11 min-h-11 flex-1 rounded-none border-0 bg-transparent px-2.5 text-base text-ink shadow-none placeholder:text-graphite placeholder:opacity-100 focus-visible:border-0 focus-visible:ring-0 md:text-sm dark:bg-transparent"
                 name="q"
                 placeholder="ค้นหา เช่น ผ้าขนหนู หรือ kettle"
                 type="search"
@@ -68,18 +75,18 @@ export async function ShopShell({
             </div>
           </form>
 
-          <nav aria-label="เมนูหลัก" className="flex shrink-0 items-center gap-2">
+          <nav aria-label="เมนูหลัก" className="flex shrink-0 items-center gap-1 sm:gap-2">
             <MobileSearch />
 
             <Link
               aria-label={cartCount > 0 ? `ตะกร้า มี ${cartCount} ชิ้น` : "ตะกร้า"}
-              className="relative inline-flex min-h-11 items-center gap-2 border border-ink/40 bg-chalk px-3 text-sm font-medium text-ink transition-colors hover:border-ink hover:bg-ink hover:text-paper"
+              className="relative inline-flex min-h-11 min-w-11 items-center justify-center gap-1 border border-ink/40 bg-chalk px-1.5 text-sm font-medium text-ink transition-colors hover:border-ink hover:bg-ink hover:text-paper sm:gap-2 sm:px-3"
               href="/cart"
             >
               <ShoppingCart aria-hidden className="size-4 shrink-0" />
               <span className="hidden sm:inline">ตะกร้า</span>
               {cartCount > 0 ? (
-                <span className="inline-flex min-w-5 items-center justify-center bg-hivis px-1.5 py-0.5 font-mono text-xs leading-none font-bold text-ink tabular-nums">
+                <span className="inline-flex min-w-5 items-center justify-center bg-hivis px-1 py-0.5 font-mono text-xs leading-none font-bold text-ink tabular-nums sm:px-1.5">
                   {cartCount}
                 </span>
               ) : null}
@@ -88,7 +95,7 @@ export async function ShopShell({
             <Link
               className={cn(
                 buttonVariants({ variant: "store", size: "store" }),
-                "px-3 sm:px-4",
+                "gap-1 px-2 sm:gap-2 sm:px-4",
               )}
               href="/chat"
             >
@@ -100,7 +107,9 @@ export async function ShopShell({
         </div>
       </header>
 
-      <main className="flex-1">{children}</main>
+      <main className="flex-1 focus:outline-none" id="main-content" tabIndex={-1}>
+        {children}
+      </main>
 
       {footerVariant === "default" ? (
         <footer className="mt-16 border-t-2 border-ink bg-ink text-paper">

@@ -34,7 +34,7 @@ export function MobileSearch() {
               <Input
                 aria-label="ค้นหาสินค้า"
                 autoFocus
-                className="h-11 min-h-11 rounded-none border-0 bg-transparent px-2.5 text-sm text-ink shadow-none placeholder:text-graphite placeholder:opacity-100 focus-visible:ring-0 dark:bg-transparent"
+                className="h-11 min-h-11 rounded-none border-0 bg-transparent px-2.5 text-base text-ink shadow-none placeholder:text-graphite placeholder:opacity-100 focus-visible:ring-0 md:text-sm dark:bg-transparent"
                 name="q"
                 placeholder="ค้นหา เช่น ผ้าขนหนู หรือ kettle"
                 type="search"
