@@ -75,7 +75,7 @@ test("English chat has no prompt-language toggle and sends the page language thr
     } },
     react: { useEffect: () => {}, useRef: (value: unknown) => ({ current: value }), useState: (value: unknown) => [value, () => {}] },
     "lucide-react": { RotateCcw: () => null, X: () => null },
-    "@/components/ui/button": { Button }, "@/components/ui/input": { Input: () => null },
+    "@/components/ui/button": { Button }, "@/components/ui/input": { Input: (props: { "aria-label"?: string }) => jsxRuntime.jsx("input", { "aria-label": props["aria-label"] }) },
     "@/components/shop/chat-markdown": { ChatMarkdown: () => null },
     "@/components/shop/chat-cards": { ChatCartCard: () => null, ChatOrderCard: () => null, ChatProductCard: () => null },
     "@/components/shop/demo-stamp": { DemoStamp: () => null },
@@ -94,6 +94,9 @@ test("English chat has no prompt-language toggle and sends the page language thr
   const thaiPage = html(webChat.WebChat({ locale: "th", liveTurnsEnabled: true }));
   assert.ok(thaiPage.includes("มีผ้าขนหนูในแคตตาล็อกไหม"));
   assert.equal(prepare!({ message: "hello" }).clientContext.pageLanguage, "th");
+  // PRODUCT.md recorder selector: the input label is "Message" on both pages.
+  assert.ok(thaiPage.includes('aria-label="Message"'));
+  assert.ok(english.includes('aria-label="Message"'));
 });
 
 test("tool captions read in English on English pages and stay Thai otherwise", () => {

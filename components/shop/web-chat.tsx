@@ -342,7 +342,8 @@ export function WebChat({
       <form className="shrink-0 border-t-2 border-ink bg-paper px-3 py-2.5 sm:px-4 sm:py-3" onSubmit={onSubmit}>
         <div className="flex items-center gap-2">
           <Input
-            aria-label={tr(locale, "ข้อความ", "Message")}
+            // Recorder selector (PRODUCT.md): the label stays "Message" on Thai and English pages.
+            aria-label="Message"
             className="h-11 min-h-11 flex-1 rounded-none border border-ink bg-chalk px-3 text-base text-ink shadow-none placeholder:text-graphite placeholder:opacity-100 focus-visible:border-blueprint focus-visible:ring-0 md:text-sm dark:bg-chalk dark:disabled:bg-paper"
             disabled={!liveTurnsEnabled}
             onChange={(event) => setDraft(event.target.value)}
