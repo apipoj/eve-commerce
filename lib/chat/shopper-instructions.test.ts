@@ -18,5 +18,18 @@ test("shopper instructions resolve this-product context, hide internals, and use
   assert.match(style, /Leave the first-person pronoun out/);
   assert.match(role, /Spell the catalog as แคตตาล็อก/);
   assert.match(style, /end statements with ค่ะ and questions with คะ/);
-  assert.match(shopperShippingInstruction(), /nothing ships/i);
+  assert.match(shopperShippingInstruction(), /nothing is actually shipped/i);
+});
+
+test("shipping answers must lead with the demo caveat, never ส่งฟรี or free shipping", () => {
+  const text = shopperShippingInstruction();
+  const fee = text.match(/฿[0-9.]+/)?.[0];
+  assert.ok(fee, "instruction must name the demo shipping fee");
+  const lead = text.search(/lead with the fact that this is a demo store and nothing is actually shipped/i);
+  const feeAt = text.indexOf(`then say the demo shipping fee is ${fee}`);
+  assert.ok(lead >= 0, "must tell the model to lead with the demo caveat");
+  assert.ok(feeAt > lead, "the fee must come after the demo caveat");
+  assert.match(text, /Never open the reply with ส่งฟรี or free shipping/);
+  assert.match(role, /Lead with the fact that this is a demo store and nothing is actually shipped/);
+  assert.match(role, /Never open the reply with ส่งฟรี or free shipping/);
 });

@@ -18,10 +18,12 @@ export function demoShippingNoteEn() {
 }
 
 export function shopperShippingInstruction() {
+  const fee = `${demoShippingFeeLabel()} (ทดลอง)`;
   return [
-    "Demo store shipping is always",
-    `${demoShippingFeeLabel()} (ทดลอง)`,
-    "and nothing ships. When the shopper asks ส่งฟรีไหม, about shipping, or delivery, say this plainly.",
+    "When the shopper asks about shipping, delivery, or ส่งฟรีไหม, lead with the fact that this is a demo store and nothing is actually shipped,",
+    `then say the demo shipping fee is ${fee}.`,
+    "Never open the reply with ส่งฟรี or free shipping.",
+    "A good Thai shape is: ร้านนี้เป็นร้านทดลอง ไม่มีการส่งพัสดุจริงค่ะ then the demo fee.",
     "Do not say the catalog has no shipping terms, and do not invent a paid shipping rate.",
   ].join(" ");
 }
