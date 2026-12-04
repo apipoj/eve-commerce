@@ -1,14 +1,15 @@
-import { env } from "@/lib/environment/env";
+import { env } from "./env.ts";
+import { resolveApplicationOrigin } from "./resolve-origin.ts";
+
+export { originFromHost, resolveApplicationOrigin, type OriginInputs } from "./resolve-origin.ts";
 
 export function applicationOrigin() {
-  if (env.BETTER_AUTH_URL) return new URL(env.BETTER_AUTH_URL).origin;
-
-  if (env.VERCEL_ENV) {
-    const hostname = env.VERCEL_PROJECT_PRODUCTION_URL ?? env.VERCEL_URL ?? env.VERCEL_BRANCH_URL;
-    if (hostname) return new URL(`https://${hostname}`).origin;
-  }
-
-  throw new Error("The application origin is unavailable. Set BETTER_AUTH_URL outside Vercel.");
+  return resolveApplicationOrigin({
+    betterAuthUrl: env.BETTER_AUTH_URL,
+    vercelEnv: env.VERCEL_ENV,
+    vercelProjectProductionUrl: env.VERCEL_PROJECT_PRODUCTION_URL,
+    nodeEnv: env.NODE_ENV,
+  });
 }
 
 export function betterAuthBaseURL() {

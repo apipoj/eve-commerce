@@ -47,3 +47,9 @@ flow. Use `EVEY_LOCAL_PHONE_AUTH=1 pnpm dev` only for loopback development.
 4. Set provider usage limits and alerting before inviting shoppers. Explain how
    saved details can be shared with the model for requested tasks and set a policy
    for data retention, account recovery, phone-number recycling, and removal.
+
+## Judged Vercel deploy (DevOps, after Captain's GO only)
+
+Canonical, sitemap, robots, JSON-LD and `llms.txt` URLs use `BETTER_AUTH_URL`, and fall back to `VERCEL_PROJECT_PRODUCTION_URL` when that is unset. A production build never emits `localhost` or `127.0.0.1`.
+
+`/api/catalog` and `/llms.txt` must stay reachable on the judged URL so shopping agents can read the catalog. Deployment Protection must be off for that production deploy. DevOps does this only after Captain's GO. Do not change live Vercel env or protection settings before then.
