@@ -10,6 +10,8 @@ export const products = pgTable("products", {
   descriptionEn: text("description_en").notNull(),
   keywords: text("keywords").notNull().default(""),
   priceThbSatang: integer("price_thb_satang").notNull(),
+  compareAtThbSatang: integer("compare_at_thb_satang"),
+  updatedAt: timestamp("updated_at", { precision: 3, withTimezone: true }).defaultNow().notNull(),
   stock: integer("stock").notNull().default(0),
   createdAt: timestamp("created_at", { precision: 3, withTimezone: true }).defaultNow().notNull(),
 });

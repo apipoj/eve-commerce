@@ -39,6 +39,8 @@ export const env = createEnv({
       "eve-commerce-local-development-auth-0000",
     ),
     BETTER_AUTH_URL: optionalWithLocalDefault(betterAuthUrlSchema, "http://127.0.0.1:3000"),
+    DEMO_OWNER_ENABLED: z.enum(["true", "false"]).optional(),
+    DEMO_OWNER_ACCESS_CODE: z.string().max(512).optional(),
     EVEY_LOCAL_PHONE_AUTH: z.literal("1").optional(),
 
     // Browser fallback

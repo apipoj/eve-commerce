@@ -1,7 +1,7 @@
 import { integer, pgTable, primaryKey, text, timestamp } from "drizzle-orm/pg-core";
 import { products } from "./catalog.ts";
 
-export const orderStatuses = ["new", "paid", "cancelled"] as const;
+export const orderStatuses = ["new", "paid", "fulfilled", "cancelled"] as const;
 export type OrderStatus = (typeof orderStatuses)[number];
 
 export const cartItems = pgTable(
@@ -25,6 +25,8 @@ export const orders = pgTable("orders", {
   totalThbSatang: integer("total_thb_satang").notNull(),
   createdAt: timestamp("created_at", { precision: 3, withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp("updated_at", { precision: 3, withTimezone: true }).defaultNow().notNull(),
+  fulfilledAt: timestamp("fulfilled_at", { precision: 3, withTimezone: true }),
+  cancelledAt: timestamp("cancelled_at", { precision: 3, withTimezone: true }),
   paidAt: timestamp("paid_at", { precision: 3, withTimezone: true }),
 });
 
