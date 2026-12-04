@@ -5,7 +5,7 @@ import { DemoStamp } from "@/components/shop/demo-stamp";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { formatThb } from "@/lib/catalog/money";
 import { appCheckout } from "@/lib/commerce/app-checkout";
-import { presentOrderListItem } from "@/lib/commerce/order-view";
+import { formatShopDateTimeTh } from "@/lib/commerce/shop-time";
 import { paymentErrorCopy } from "@/lib/storefront/error-copy";
 import { orderReference } from "@/lib/storefront/order-reference";
 import { cn } from "@/lib/class-names";
@@ -55,7 +55,10 @@ export default async function PayPage({ params }: { params: Promise<{ token: str
   const order = result.value;
   const paid = order.status === "paid";
   const reference = orderReference(order.id);
-  const view = presentOrderListItem(order);
+  const view = {
+    createdAtLocal: formatShopDateTimeTh(order.createdAt),
+    paidAtLocal: formatShopDateTimeTh(order.paidAt),
+  };
   const timeline = [
     { label: "สร้างออเดอร์", time: view.createdAtLocal, iso: toIso(order.createdAt), done: true },
     { label: "ชำระเงินทดลอง", time: view.paidAtLocal, iso: toIso(order.paidAt), done: paid },

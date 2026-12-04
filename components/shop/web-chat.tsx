@@ -216,7 +216,7 @@ export function WebChat({
           </div>
         ) : null}
         {messages.length === 0 ? (
-          <div>
+          <div className="sm:my-auto">
             <h2 className="font-display text-xl leading-snug font-bold text-ink sm:text-2xl">
               เริ่มจากคำถามสั้นๆ
             </h2>

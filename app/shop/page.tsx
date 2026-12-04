@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { notFound } from "next/navigation";
 import { buttonVariants } from "@/components/ui/button";
 import { CollectionHeader, NoResults } from "@/components/shop/collection-sections";
 import { AgentBand, DepartmentIndex, FeaturedShelf, HomeHero, TrustStrip } from "@/components/shop/home-sections";
@@ -108,6 +109,8 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
   const params = readParams(await searchParams);
   const query = params.q?.trim() ?? "";
   const category = parseCategory(params.category);
+  // An unknown category is a missing collection, matching /api/catalog's 400.
+  if (params.category && !category) notFound();
   const sort = parseSort(params.sort);
   const isHome = !category && !query;
 

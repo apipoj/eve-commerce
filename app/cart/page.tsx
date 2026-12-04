@@ -165,9 +165,13 @@ export default async function CartPage({
                     autoComplete="street-address"
                     id="deliveryAddress"
                     name="deliveryAddress"
-                    placeholder="บ้านเลขที่ ถนน เขต จังหวัด"
+                    aria-describedby="deliveryAddressHint"
+                    placeholder="เช่น 99/9 ถนนสุขุมวิท กรุงเทพฯ 10110"
                     required
                   />
+                  <p className="text-sm leading-relaxed text-soot" id="deliveryAddressHint">
+                    ร้านนี้เป็นร้านทดลอง กรอกที่อยู่สมมติได้เลย ไม่ต้องใช้ที่อยู่จริง
+                  </p>
                   <CartOrderSubmitButton />
                 </form>
               </div>
