@@ -153,3 +153,21 @@ test("English admin copy names products, orders and changes in English", () => {
   assert.equal(ownerToolLabel("owner-set-price", "en"), "Change price");
   assert.equal(ownerToolLabel("owner-set-price", "th"), "เปลี่ยนราคา");
 });
+
+test("admin error screen follows the admin language, with no Thai on the English screen", () => {
+  const exports: { default?: (props: { reset: () => void }) => ReactNode; } = {};
+  let current: "th" | "en" = "th";
+  run(source("../../app/admin/(owner)/error.tsx"), exports, {
+    "react/jsx-runtime": jsxRuntime,
+    "@/components/ui/button": { Button: container },
+    "@/components/admin/admin-locale": { useAdminLocale: () => current },
+    "@/lib/i18n/locale": { tr },
+  });
+  current = "en";
+  const english = renderToStaticMarkup(exports.default!({ reset: () => {} }));
+  assert.ok(english.includes("Store data is unavailable") && english.includes("Try again"));
+  assert.ok(!/[฀-฾เ-๿]/.test(english), english);
+  current = "th";
+  const thai = renderToStaticMarkup(exports.default!({ reset: () => {} }));
+  assert.ok(thai.includes("อ่านข้อมูลร้านไม่ได้") && thai.includes("ลองอีกครั้ง"));
+});

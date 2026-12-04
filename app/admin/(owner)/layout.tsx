@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { requirePageOwner } from "@/lib/admin/authz";
+import { AdminLocaleProvider } from "@/components/admin/admin-locale";
 import { OwnerSignOut } from "@/components/admin/sign-out";
 import { DemoStamp } from "@/components/shop/demo-stamp";
 import { LanguageSwitch } from "@/components/shop/language-switch";
@@ -9,7 +10,7 @@ import { getLocale } from "@/lib/i18n/server";
 export default async function OwnerLayout({ children }: { children: ReactNode; }) {
   await requirePageOwner();
   const locale = await getLocale();
-  return <>
+  return <AdminLocaleProvider locale={locale}>
     <header className="border-b border-ink/25 bg-paper">
       <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-3 py-3 sm:px-6">
         <div className="flex flex-wrap items-center gap-3">
@@ -21,5 +22,5 @@ export default async function OwnerLayout({ children }: { children: ReactNode; }
           <OwnerSignOut locale={locale} />
         </div>
       </div>
-    </header>{children}</>;
+    </header>{children}</AdminLocaleProvider>;
 }
