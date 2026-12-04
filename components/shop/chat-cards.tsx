@@ -24,6 +24,7 @@ function payHref(url: string) {
 }
 
 function orderStatusLabel(status: string) {
+  if (status === "fulfilled") return "ชำระแล้วและจัดส่งแล้ว (ทดลอง)";
   if (status === "paid") return "ชำระแล้ว";
   if (status === "cancelled") return "ยกเลิกแล้ว";
   return "รอชำระเงิน";
@@ -139,7 +140,7 @@ export function ChatCartCard({ cart }: { cart: ChatCartSummary }) {
 }
 
 export function ChatOrderCard({ order }: { order: ChatOrderSummary }) {
-  const paid = order.status === "paid";
+  const paid = order.status === "paid" || order.status === "fulfilled";
   return (
     <article className="border border-ink/25 bg-chalk">
       <DemoStamp
@@ -152,10 +153,10 @@ export function ChatOrderCard({ order }: { order: ChatOrderSummary }) {
         {order.totalThb ? <p className="font-mono text-lg font-bold text-ink tabular-nums">{order.totalThb}</p> : null}
         {paid && order.paidAtLocal ? (
           <p className="text-sm text-soot">เวลาที่ชำระ: {order.paidAtLocal}</p>
-        ) : (
+        ) : order.status === "cancelled" ? <p className="text-sm text-soot">ออเดอร์นี้ยกเลิกแล้ว ไม่ต้องชำระเงิน</p> : (
           <p className="text-sm text-soot">ลิงก์นี้นำไปหน้าชำระเงินแบบทดลอง ไม่รับเลขบัตรและไม่ตัดเงินจริง</p>
         )}
-        {order.paymentUrl && !paid ? (
+        {order.paymentUrl && order.status === "new" ? (
           <Link
             className={cn(buttonVariants({ variant: "store-accent", size: "store" }), "mt-2 inline-flex")}
             href={payHref(order.paymentUrl)}

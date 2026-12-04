@@ -1,3 +1,4 @@
+import { SalePrice } from "@/components/shop/sale-price";
 import Link from "next/link";
 import { ProductMedia } from "@/components/shop/product-media";
 import { asCatalogCategory } from "@/lib/catalog/category-copy";
@@ -13,6 +14,7 @@ export type ProductCardItem = {
   nameTh: string;
   nameEn: string;
   priceThbSatang: number;
+  compareAtThbSatang?: number | null;
   stock: number;
 };
 
@@ -63,6 +65,7 @@ export function ProductCard({
         <p className="mt-0.5 mb-2 line-clamp-1 text-sm text-graphite sm:mb-3" lang="en">
           {product.nameEn}
         </p>
+        <SalePrice product={product} />
         <div className="mt-auto flex flex-wrap items-baseline justify-between gap-x-2 border-t border-ink/10 pt-2.5">
           <p className="font-mono text-base font-bold text-ink tabular-nums sm:text-lg">
             {formatThb(product.priceThbSatang)}

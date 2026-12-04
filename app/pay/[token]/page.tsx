@@ -53,7 +53,9 @@ export default async function PayPage({ params }: { params: Promise<{ token: str
   }
 
   const order = result.value;
-  const paid = order.status === "paid";
+  const fulfilled = order.status === "fulfilled";
+  const cancelled = order.status === "cancelled";
+  const paid = order.status === "paid" || fulfilled;
   const reference = orderReference(order.id);
   const view = {
     createdAtLocal: formatShopDateTimeTh(order.createdAt),
@@ -62,16 +64,16 @@ export default async function PayPage({ params }: { params: Promise<{ token: str
   const timeline = [
     { label: "สร้างออเดอร์", time: view.createdAtLocal, iso: toIso(order.createdAt), done: true },
     { label: "ชำระเงินทดลอง", time: view.paidAtLocal, iso: toIso(order.paidAt), done: paid },
-    { label: "รอจัดส่ง (ทดลอง)", time: null, iso: undefined, done: false },
+    { label: fulfilled ? "จัดส่งแล้ว (ทดลอง)" : "รอจัดส่ง (ทดลอง)", time: formatShopDateTimeTh(order.fulfilledAt), iso: toIso(order.fulfilledAt), done: fulfilled },
   ];
 
   return (
     <section className="mx-auto max-w-2xl px-3 pt-5 pb-5 sm:px-6 sm:pt-8 sm:pb-12">
-      <CheckoutSteps current={paid ? "receipt" : "pay"} />
+      {!cancelled ? <CheckoutSteps current={paid ? "receipt" : "pay"} /> : null}
 
       <div className="mb-5 flex flex-wrap items-baseline justify-between gap-2">
         <h1 className="font-display text-2xl leading-tight font-bold tracking-tight text-ink sm:text-3xl">
-          {paid ? "ชำระเงินทดลองสำเร็จแล้ว" : "ใบแจ้งชำระเงินทดลอง"}
+          {cancelled ? "ยกเลิกออเดอร์แล้ว" : paid ? "ชำระเงินทดลองสำเร็จแล้ว" : "ใบแจ้งชำระเงินทดลอง"}
         </h1>
         <span className="text-sm font-medium text-soot">
           เลขอ้างอิง <span className="font-mono font-semibold text-ink">{reference}</span>
@@ -176,7 +178,7 @@ export default async function PayPage({ params }: { params: Promise<{ token: str
           <p className="mt-1 text-base text-ink">{order.deliveryAddress}</p>
         </div>
 
-        {paid ? (
+        {cancelled ? <p className="px-4 py-5 text-base text-soot">ออเดอร์นี้ยกเลิกแล้ว ไม่ต้องชำระเงิน / This demo order was cancelled.</p> : paid ? (
           <div className="px-4 py-5 sm:px-6">
             <h2 className="font-display text-base font-bold text-ink">ทำอะไรต่อได้บ้าง</h2>
             <ul className="mt-3 flex flex-col gap-3 text-sm">

@@ -54,6 +54,27 @@ Then open [http://127.0.0.1:3000/shop](http://127.0.0.1:3000/shop). Do not set `
 
 Live Web Chat turns and `pnpm dev:agent` prefer `ANTHROPIC_API_KEY` in `.env.local` for direct Claude Sonnet 5.5. Captain approved the Anthropic path. The fallback is `AI_GATEWAY_API_KEY` or a Vercel deployment with AI Gateway OIDC. Use a Captain-approved key, and do not reuse a model or gateway key already on this machine. Typecheck, tests, and the `/chat` shell work without a key. Live-LLM evals can run when a live provider is configured; cases that call `t.judge()` still need Gateway.
 
+## Owner agent
+
+Open `/admin` directly. Owner access uses a Better Auth session and a database-only
+role, independently of shopper phone sign-in. `/admin/sign-in` offers the fixed
+demo owner account when `DEMO_OWNER_ENABLED=true`. Production also requires a
+`DEMO_OWNER_ACCESS_CODE` of at least 12 characters. Set values outside Git.
+
+The dashboard shows Bangkok-day sales, order statuses, low stock, top products
+and recent changes. The Thai/English owner assistant reads current values before
+every write and asks for approval each time. Stale approvals are rejected. Price,
+stock, copy, fulfil/cancel and discount changes are audited transactionally.
+Discounts stay active until the owner ends them. Payments remain mock-only and
+the owner assistant cannot mark orders paid. Shopper tools stay separate.
+
+Apply `0003_owner_admin.sql` before trying the owner experience. See
+[deployment notes](docs/deployment.md#owner-admin-migration-0003) for the migration
+ledger and environment variables. For local recording resets,
+`pnpm db:restore-demo` updates existing seed products and ends their campaigns
+without deleting products, orders or audit history. It accepts loopback Postgres
+only. Never run `pnpm db:seed` on Neon.
+
 ## Scripts
 
 | Script | Purpose |

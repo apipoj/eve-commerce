@@ -1,3 +1,4 @@
+import { SalePrice } from "@/components/shop/sale-price";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -128,6 +129,7 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
           <div className="mt-5 flex flex-wrap items-baseline justify-between gap-4 border-y border-ink/20 bg-chalk px-4 py-4">
             <div>
               <p className="store-label text-graphite">ราคา</p>
+              <SalePrice product={product} />
               <p className="mt-0.5 font-mono text-3xl leading-none font-bold text-ink tabular-nums">{priceThb}</p>
             </div>
             <div className="flex items-center gap-2 text-sm font-semibold">
