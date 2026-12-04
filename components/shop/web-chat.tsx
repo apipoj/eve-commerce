@@ -10,6 +10,7 @@ import { ChatCartCard, ChatOrderCard, ChatProductCard } from "@/components/shop/
 import { DemoStamp } from "@/components/shop/demo-stamp";
 import { chatErrorCopy } from "@/lib/storefront/error-copy";
 import { cn } from "@/lib/class-names";
+import { shopperProductClientContext } from "@/lib/chat/product-context";
 import {
   cartsFromTools,
   ordersFromTools,
@@ -20,7 +21,7 @@ import {
 
 const SUGGESTED_PROMPTS = [
   {
-    th: "มีผ้าขนหนูในแค็ตตาล็อกไหม ราคาเท่าไหร่",
+    th: "มีผ้าขนหนูในแคตตาล็อกไหม ราคาเท่าไหร่",
     en: "Do you have a bath towel, and what is the price?",
   },
   {
@@ -59,9 +60,27 @@ export function WebChat({
   className?: string;
   liveTurnsEnabled: boolean;
   modelLine?: string;
-  product?: Record<PromptLanguage, string>;
+  product?: { id: string } & Record<PromptLanguage, string>;
 }) {
-  const { error, messages, newSession, resume, send, status } = useEveAgent({ prewarm: false });
+  const productContextRef = useRef(product);
+  const contextDismissedRef = useRef(false);
+  const { error, messages, newSession, resume, send, status } = useEveAgent({
+    prewarm: false,
+    prepareSend: (input) => {
+      const viewed = contextDismissedRef.current ? undefined : productContextRef.current;
+      return {
+        ...input,
+        clientContext: viewed
+          ? {
+              ...(typeof input.clientContext === "object" && input.clientContext && !Array.isArray(input.clientContext)
+                ? input.clientContext
+                : {}),
+              ...shopperProductClientContext({ id: viewed.id, nameTh: viewed.th, nameEn: viewed.en }),
+            }
+          : input.clientContext,
+      };
+    },
+  });
   const [draft, setDraft] = useState("");
   const [pending, setPending] = useState(false);
   const [language, setLanguage] = useState<PromptLanguage>("th");
@@ -72,6 +91,10 @@ export function WebChat({
   const busy = pending || status === "busy" || status === "resuming";
 
   const context = contextDismissed ? undefined : product;
+  useEffect(() => {
+    productContextRef.current = context;
+    contextDismissedRef.current = contextDismissed;
+  }, [context, contextDismissed]);
   const prompts: string[] = SUGGESTED_PROMPTS.map((prompt) => prompt[language]);
   if (context) {
     prompts[0] = language === "th"

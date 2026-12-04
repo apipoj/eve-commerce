@@ -24,7 +24,7 @@ export default async function ChatPage({
         className="min-h-0 flex-1"
         key={product?.id}
         liveTurnsEnabled={liveTurnsEnabled}
-        product={product ? { th: product.nameTh, en: product.nameEn } : undefined}
+        product={product ? { id: product.id, th: product.nameTh, en: product.nameEn } : undefined}
         modelLine={
           liveTurnsEnabled && anthropicDirectConfigured()
             ? "Claude Sonnet 5.5"
