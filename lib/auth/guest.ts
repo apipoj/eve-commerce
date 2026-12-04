@@ -18,11 +18,22 @@ export function parseGuestId(value: string | undefined) {
   return undefined;
 }
 
+// Next.js percent-encodes cookie values when it sets them ("guest:" becomes
+// "guest%3A"), so a raw Cookie header must be decoded before parsing. The eve
+// channel reads the raw header on Vercel, where localDev() does not apply.
+function decodeCookieValue(value: string) {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return undefined;
+  }
+}
+
 export function guestIdFromCookieHeader(header: string | null) {
   if (!header) return undefined;
   for (const part of header.split(";")) {
     const [name, ...rest] = part.trim().split("=");
-    if (name === GUEST_COOKIE) return parseGuestId(rest.join("="));
+    if (name === GUEST_COOKIE) return parseGuestId(decodeCookieValue(rest.join("=")));
   }
   return undefined;
 }
