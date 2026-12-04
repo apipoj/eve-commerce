@@ -79,6 +79,6 @@ test("payload links product pages and only real photos", () => {
 });
 
 test("response headers allow short shared caching and block indexing", () => {
-  assert.equal(CATALOG_RESPONSE_HEADERS["Cache-Control"], "public, s-maxage=5, stale-while-revalidate=30");
+  assert.equal(CATALOG_RESPONSE_HEADERS["Cache-Control"], "no-store");
   assert.equal(CATALOG_RESPONSE_HEADERS["X-Robots-Tag"], "noindex");
 });

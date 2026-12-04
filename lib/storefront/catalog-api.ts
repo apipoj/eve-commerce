@@ -8,7 +8,7 @@ export const CATALOG_QUERY_MAX_LENGTH = 64;
 export const CATALOG_MAX_RESULTS = 30;
 
 export const CATALOG_RESPONSE_HEADERS = {
-  "Cache-Control": "public, s-maxage=5, stale-while-revalidate=30",
+  "Cache-Control": "no-store",
   "X-Robots-Tag": "noindex",
 } as const;
 

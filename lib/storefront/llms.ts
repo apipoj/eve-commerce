@@ -1,12 +1,22 @@
 import { categoryCopy } from "../catalog/category-copy.ts";
 import { formatThb } from "../catalog/money.ts";
-import { catalogCategories, type CatalogSeedProduct } from "../catalog/seed-data.ts";
+import { catalogCategories, type CatalogCategory } from "../catalog/seed-data.ts";
 import { CATALOG_MAX_RESULTS, CATALOG_QUERY_MAX_LENGTH } from "./catalog-api.ts";
 import { collectionPath, productPath } from "./seo.ts";
 
 export const LLMS_CONTENT_TYPE = "text/markdown; charset=utf-8";
 
-export function buildLlmsTxt({ origin, products }: { origin: string; products: readonly CatalogSeedProduct[] }) {
+export type LlmsProduct = {
+  id: string;
+  sku: string;
+  category: CatalogCategory;
+  nameTh: string;
+  nameEn: string;
+  descriptionEn: string;
+  priceThbSatang: number;
+};
+
+export function buildLlmsTxt({ origin, products }: { origin: string; products: readonly LlmsProduct[] }) {
   const lines: string[] = [];
   const add = (...next: string[]) => lines.push(...next);
 
