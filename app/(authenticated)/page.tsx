@@ -4,7 +4,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/class-names";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { env } from "@/lib/environment/env";
-import { requirePageScope } from "@/lib/auth/next";
+import { redirect } from "next/navigation";
+import { requireRequestScope, UnauthenticatedError } from "@/lib/auth/next";
 import { formatPhoneNumber } from "@/lib/auth/phone-number";
 import { readLinqOnboardingPhoneNumber } from "@/lib/linq/sign-in";
 
@@ -14,7 +15,14 @@ const descriptionClass = "type-body mt-5 text-lg text-pretty text-muted-foregrou
 const readyDescription = "Text what you want to buy to get started.";
 
 export default async function Page() {
-  await requirePageScope("/");
+  // Visitors who aren't signed in (judges, shoppers) land on the storefront;
+  // signed-in users keep the channels home.
+  try {
+    await requireRequestScope();
+  } catch (error) {
+    if (!(error instanceof UnauthenticatedError)) throw error;
+    redirect("/shop");
+  }
   return (
     <div className="flex flex-1 items-center justify-center py-12">
       <Suspense fallback={<ChannelsSkeleton />}>
