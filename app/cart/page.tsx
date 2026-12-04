@@ -8,6 +8,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { getOrSetGuestId } from "@/lib/auth/guest";
 import { formatThb } from "@/lib/catalog/money";
+import { demoShippingFeeLabel } from "@/lib/commerce/shipping";
 import { appCheckout } from "@/lib/commerce/app-checkout";
 import { cartErrorCopy } from "@/lib/storefront/error-copy";
 import { cn } from "@/lib/class-names";
@@ -68,7 +69,7 @@ export default async function CartPage({
               ยังไม่มีสินค้าในตะกร้า
             </h2>
             <p className="mx-auto mt-2 max-w-md text-sm text-soot sm:text-base">
-              เลือกสินค้าจากแค็ตตาล็อกตัวอย่าง หรือให้แชทเว็บช่วยค้นหาและใส่ตะกร้าให้
+              เลือกสินค้าจากแคตตาล็อกตัวอย่าง หรือให้แชทเว็บช่วยค้นหาและใส่ตะกร้าให้
             </p>
             <div className="mt-6 flex flex-wrap justify-center gap-3">
               <Link className={cn(buttonVariants({ variant: "store", size: "store" }))} href="/shop">
@@ -141,7 +142,7 @@ export default async function CartPage({
                   <div className="flex items-baseline justify-between gap-3 border-t border-dashed border-ink/20 px-4 py-2.5">
                     <dt className="text-soot">ค่าจัดส่ง</dt>
                     <dd className="font-semibold text-ink">
-                      <span className="font-mono tabular-nums">฿0</span> (ทดลอง)
+                      <span className="font-mono tabular-nums">{demoShippingFeeLabel()}</span> (ทดลอง)
                     </dd>
                   </div>
                   <div className="flex items-baseline justify-between gap-3 border-t border-dashed border-ink/25 bg-paper px-4 py-3.5">

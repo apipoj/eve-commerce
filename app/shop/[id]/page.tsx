@@ -196,7 +196,7 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
                 <dd className="text-ink">{inStock ? `${product.stock} ชิ้น` : "หมดสต็อก"}</dd>
               </div>
               <div className={specRow}>
-                <dt className="store-label text-graphite">ประเภทแค็ตตาล็อก</dt>
+                <dt className="store-label text-graphite">ประเภทแคตตาล็อก</dt>
                 <dd className="text-ink">
                   ตัวอย่าง / <span lang="en">Sample</span>
                 </dd>

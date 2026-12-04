@@ -38,7 +38,7 @@ export type ToolPartView = {
 };
 
 const TOOL_LABELS: Record<string, string> = {
-  "catalog-search": "ค้นแค็ตตาล็อก",
+  "catalog-search": "ค้นแคตตาล็อก",
   "catalog-get": "ดูสินค้า",
   "catalog-compare": "เทียบสินค้า",
   "cart-add": "ใส่ตะกร้า",

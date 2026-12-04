@@ -153,7 +153,7 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
             ผลการค้นหา “{query}”
           </h1>
           <p className="mt-1 text-sm text-soot sm:text-base">
-            พบ <span className="font-mono font-semibold text-ink tabular-nums">{sortedItems.length}</span> รายการในแค็ตตาล็อกตัวอย่าง
+            พบ <span className="font-mono font-semibold text-ink tabular-nums">{sortedItems.length}</span> รายการในแคตตาล็อกตัวอย่าง
           </p>
         </section>
       )}

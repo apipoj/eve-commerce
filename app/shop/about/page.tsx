@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { demoShippingNoteEn, demoShippingNoteTh } from "@/lib/commerce/shipping";
 import Link from "next/link";
 import { MessageSquare } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
@@ -34,7 +35,7 @@ const facts: Array<{ term: string; th: string; en: string }> = [
   { term: "สกุลเงิน", th: "บาท (THB)", en: "Thai baht" },
   { term: "ภาษา", th: "ไทยและอังกฤษ ทั้งหน้าร้านและแชทเว็บ", en: "Thai and English" },
   { term: "การชำระเงิน", th: "แบบทดลอง ไม่มีช่องกรอกเลขบัตร ไม่ตัดเงินจริง", en: "Mock payment, no card fields, no charge" },
-  { term: "การจัดส่ง", th: "ไม่มีการจัดส่งจริง ค่าจัดส่ง ฿0 (ทดลอง)", en: "Demo only, nothing ships" },
+  { term: "การจัดส่ง", th: demoShippingNoteTh(), en: demoShippingNoteEn() },
   { term: "การคืนสินค้า", th: "ไม่มี เพราะไม่มีการขายจริง (ทดลอง)", en: "None, no real sale takes place" },
 ];
 
@@ -43,7 +44,7 @@ const rules = [
   "กรอกที่อยู่สมมติในตะกร้า อย่าใส่ที่อยู่จริงหรือข้อมูลส่วนตัว",
   "หน้าชำระเงินมีปุ่มชำระเงินทดลองปุ่มเดียว ไม่มีช่องกรอกเลขบัตรและไม่ตัดเงินจริง",
   "สต็อกตัวอย่างลดลงเมื่อสร้างออเดอร์ทดลอง ตัวเลขจึงเปลี่ยนได้ระหว่างใช้งาน",
-  "ผู้ช่วย AI อ่านแค็ตตาล็อกได้ที่ /llms.txt และ /api/catalog แบบอ่านอย่างเดียว",
+  "ผู้ช่วย AI อ่านแคตตาล็อกได้ที่ /llms.txt และ /api/catalog แบบอ่านอย่างเดียว",
 ];
 
 const faq: Array<{ q: string; qEn: string; a: string; aEn: string }> = [
@@ -68,7 +69,7 @@ const faq: Array<{ q: string; qEn: string; a: string; aEn: string }> = [
   {
     q: "ทำไมสินค้าบางชิ้นเป็นภาพลายเส้นแทนรูปถ่าย",
     qEn: "Why do some items show a drawing instead of a photo?",
-    a: `แค็ตตาล็อกตัวอย่างมีรูปถ่าย ${photoCount} รายการ ส่วนที่เหลือใช้แผ่นแบบสินค้าที่บอกรหัสสินค้า หมวด และขนาด`,
+    a: `แคตตาล็อกตัวอย่างมีรูปถ่าย ${photoCount} รายการ ส่วนที่เหลือใช้แผ่นแบบสินค้าที่บอกรหัสสินค้า หมวด และขนาด`,
     aEn: `The demo catalog has ${photoCount} photos. The other items use a blueprint plate with the SKU, department and size.`,
   },
   {

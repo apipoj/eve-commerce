@@ -11,6 +11,7 @@ import type { DepartmentStats } from "@/lib/storefront/catalog-facts";
 import { departmentCode } from "@/lib/storefront/plate-facts";
 import { collectionPath, productPath } from "@/lib/storefront/seo";
 import { cn } from "@/lib/class-names";
+import { demoShippingNoteTh } from "@/lib/commerce/shipping";
 
 export function HomeHero({ total, collage }: { total: number; collage: ProductCardItem[] }) {
   return (
@@ -90,7 +91,7 @@ const trustCells = [
     icon: Truck,
     th: "จัดส่งแบบทดลอง",
     en: "Mock shipping",
-    body: "ไม่มีการส่งพัสดุจริง ค่าจัดส่งในตะกร้าเป็น ฿0 (ทดลอง)",
+    body: demoShippingNoteTh(),
   },
   {
     icon: CreditCard,
@@ -106,7 +107,7 @@ const trustCells = [
   },
   {
     icon: Package,
-    th: "แค็ตตาล็อกตัวอย่าง",
+    th: "แคตตาล็อกตัวอย่าง",
     en: "Sample catalog",
     body: "สินค้าเป็นรายการสมมติ สต็อกลดลงเมื่อสั่งทดลอง",
   },

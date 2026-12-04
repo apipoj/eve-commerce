@@ -15,7 +15,7 @@ export default function ProductNotFound() {
         </div>
         <h1 className="mt-5 font-display text-2xl font-bold text-ink sm:text-3xl">ไม่พบสินค้านี้</h1>
         <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-soot sm:text-base">
-          ลิงก์อาจพิมพ์ผิด หรือสินค้านี้ไม่อยู่ในแค็ตตาล็อกตัวอย่างแล้ว ลองค้นหาจากหน้าร้านหรือถามในแชทเว็บ
+          ลิงก์อาจพิมพ์ผิด หรือสินค้านี้ไม่อยู่ในแคตตาล็อกตัวอย่างแล้ว ลองค้นหาจากหน้าร้านหรือถามในแชทเว็บ
         </p>
         <p className="mx-auto mt-1 max-w-md text-sm text-graphite" lang="en">
           This item is not in the demo catalog.

@@ -200,7 +200,7 @@ export async function ShopShell({
             </div>
 
             <div className="mt-8 flex flex-col items-start justify-between gap-2 border-t border-paper/20 pt-6 text-sm text-paper/80 sm:flex-row sm:items-center">
-              <p>© {year} Eve Commerce. แค็ตตาล็อกสินค้าตัวอย่างเท่านั้น</p>
+              <p>© {year} Eve Commerce. แคตตาล็อกสินค้าตัวอย่างเท่านั้น</p>
               <p className="font-mono text-xs text-paper/80">THB · TH / EN · DEMO</p>
             </div>
           </div>
