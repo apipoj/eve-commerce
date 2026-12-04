@@ -49,6 +49,7 @@ test("payload is marked demo, capped at 30 and lists only the documented fields"
   assert.deepEqual(payload.query, { category: "kitchen", q: null });
   assert.deepEqual(Object.keys(payload.products[0] ?? {}).sort(), [
     "category",
+    "compareAtPriceThb",
     "descriptionEn",
     "descriptionTh",
     "id",
@@ -78,6 +79,6 @@ test("payload links product pages and only real photos", () => {
 });
 
 test("response headers allow short shared caching and block indexing", () => {
-  assert.equal(CATALOG_RESPONSE_HEADERS["Cache-Control"], "public, s-maxage=60");
+  assert.equal(CATALOG_RESPONSE_HEADERS["Cache-Control"], "public, s-maxage=5, stale-while-revalidate=30");
   assert.equal(CATALOG_RESPONSE_HEADERS["X-Robots-Tag"], "noindex");
 });

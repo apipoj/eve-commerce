@@ -57,3 +57,18 @@ test("list-my-orders and get-order-status payloads use ISO date strings", () => 
   assert.equal(unpaid.paidAtLocal, null);
   assert.doesNotThrow(() => assertPlainJson(unpaid));
 });
+
+test("fulfilled is paid and shipped, cancelled is never payable", () => {
+  const fulfilled = presentOrderStatus({ ...order, status: "fulfilled", fulfilledAt: paidAt });
+  assert.equal(fulfilled.paid, true);
+  assert.equal(fulfilled.shipped, true);
+  assert.equal(fulfilled.payable, false);
+  assert.equal(fulfilled.fulfilledAt, paidAt.toISOString());
+  const cancelled = presentOrderStatus({ ...order, status: "cancelled", paidAt: null, cancelledAt: createdAt });
+  assert.equal(cancelled.paid, false);
+  assert.equal(cancelled.shipped, false);
+  assert.equal(cancelled.payable, false);
+  assert.equal(presentOrderListItem({ ...order, status: "new", paidAt: null }).payable, true);
+  assert.doesNotThrow(() => assertPlainJson(fulfilled));
+  assert.doesNotThrow(() => assertPlainJson(cancelled));
+});

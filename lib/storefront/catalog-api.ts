@@ -8,7 +8,7 @@ export const CATALOG_QUERY_MAX_LENGTH = 64;
 export const CATALOG_MAX_RESULTS = 30;
 
 export const CATALOG_RESPONSE_HEADERS = {
-  "Cache-Control": "public, s-maxage=60",
+  "Cache-Control": "public, s-maxage=5, stale-while-revalidate=30",
   "X-Robots-Tag": "noindex",
 } as const;
 
@@ -47,6 +47,7 @@ export function presentCatalogProduct(product: CatalogItemLike, origin: string) 
     descriptionEn: product.descriptionEn,
     priceSatang: product.priceThbSatang,
     priceThb: formatThb(product.priceThbSatang),
+    compareAtPriceThb: product.compareAtThbSatang == null ? null : formatThb(product.compareAtThbSatang),
     stock: product.stock,
     category: product.category,
     url: `${origin}${productPath(product.id)}`,

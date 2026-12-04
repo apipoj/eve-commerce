@@ -9,6 +9,7 @@ export type CatalogItemLike = {
   descriptionTh: string;
   descriptionEn: string;
   priceThbSatang: number;
+  compareAtThbSatang?: number | null;
   stock: number;
 };
 

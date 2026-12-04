@@ -6,6 +6,7 @@ import ts from "typescript";
 import { z } from "zod";
 import { catalogSeedProducts, catalogCategories } from "../catalog/seed-data.ts";
 import { formatThb } from "../catalog/money.ts";
+import { isOwnerPrincipal } from "../admin/identity.ts";
 import * as delivery from "../messaging/message-delivery.ts";
 import * as reaction from "../messaging/reaction.ts";
 import { productsFromTools } from "./tool-cards.ts";
@@ -40,9 +41,10 @@ const toolDefinitions = {
 };
 
 const messaging = loadModule<{
-  default: (ctx: { channel: { kind: string } }) => Record<string, Tool> | null;
+  default: (ctx: { channel: { kind: string }; session: { auth: { current: null; initiator: null } } }) => Record<string, Tool> | null;
 }>("../../agent/tools/messaging.ts", {
   "eve/tools": toolDefinitions,
+  "@/lib/admin/identity": { isOwnerPrincipal },
   "eve/context": { defineState: () => ({}) },
   zod: { z },
   "@/lib/messaging/message-delivery": delivery,
@@ -58,12 +60,12 @@ const messaging = loadModule<{
 
 test("native delivery tools are absent outside the Linq channel", () => {
   for (const kind of ["channel:eve", "channel:agentcard", "channel:local", "channel:unknown"]) {
-    assert.equal(messaging.default({ channel: { kind } }), null);
+    assert.equal(messaging.default({ channel: { kind }, session: { auth: { current: null, initiator: null } } }), null);
   }
 });
 
 test("Linq retains all three delivery tools and message/reaction contracts", () => {
-  const tools = messaging.default({ channel: { kind: "channel:linq" } });
+  const tools = messaging.default({ channel: { kind: "channel:linq" }, session: { auth: { current: null, initiator: null } } });
   assert.ok(tools);
   assert.deepEqual(Object.keys(tools).sort(), ["react_to_message", "send_message", "share_contact"]);
   const message = { kind: "message", text: "Ready", replyTo: { kind: "current" } };
@@ -81,6 +83,7 @@ test("search drops only descriptions and keeps eight results usable by product c
   let searchLimit: unknown;
   const catalog = loadModule<Record<string, Tool>>("../../agent/tools/catalog.ts", {
     "eve/tools": toolDefinitions,
+    "@/lib/admin/identity": { isOwnerPrincipal },
     zod: { z },
     "@/lib/catalog/compare": { compareProducts: async () => ({ ok: true, missing: [], products }) },
     "@/lib/catalog/money": { formatThb },
