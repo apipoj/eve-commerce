@@ -340,7 +340,7 @@ export function WebChat({
             value={draft}
           />
           <Button
-            className="shrink-0 px-3 sm:px-5"
+            className="shrink-0 px-3 sm:px-5 disabled:border-dashed disabled:border-ink/45 disabled:bg-chalk disabled:text-graphite disabled:opacity-100"
             disabled={!liveTurnsEnabled || busy || draft.trim().length === 0}
             size="store"
             type="submit"

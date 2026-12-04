@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowLeft, MessageSquare } from "lucide-react";
 import { CartOrderSubmitButton, CartQuantityStepper, CartQuantityUpdates } from "@/components/shop/cart-quantity-stepper";
+import { CheckoutSteps } from "@/components/shop/checkout-steps";
 import { DemoStamp } from "@/components/shop/demo-stamp";
 import { ProductThumb } from "@/components/shop/product-media";
 import { buttonVariants } from "@/components/ui/button";
@@ -13,7 +14,7 @@ import { cn } from "@/lib/class-names";
 import { createOrderAction } from "./actions";
 
 export const metadata = {
-  title: "Cart",
+  title: "ตะกร้า / Cart",
   description: "Review your demo cart and create a mock order.",
 };
 
@@ -29,6 +30,7 @@ export default async function CartPage({
 
   return (
     <section className="mx-auto max-w-6xl px-3 pt-5 pb-12 sm:px-6 sm:pt-8">
+      <CheckoutSteps current="cart" />
       <div className="mb-6 flex flex-wrap items-end justify-between gap-3 border-b border-ink/20 pb-4">
         <div>
           <h1 className="font-display text-3xl leading-tight font-bold tracking-tight text-ink sm:text-4xl">
@@ -102,10 +104,10 @@ export default async function CartPage({
                         >
                           {item.nameTh}
                         </Link>
-                        <p className="text-sm text-graphite">{item.nameEn}</p>
-                        <p className="mt-1 font-mono text-sm font-semibold text-ink tabular-nums">
-                          {formatThb(item.priceThbSatang)}
+                        <p className="text-sm text-graphite" lang="en">
+                          {item.nameEn}
                         </p>
+                        <p className="mt-0.5 font-mono text-xs text-graphite tabular-nums">{item.sku}</p>
                       </div>
                       <p className="shrink-0 font-mono text-base font-bold text-ink tabular-nums">
                         {formatThb(item.priceThbSatang * item.quantity)}
@@ -129,12 +131,26 @@ export default async function CartPage({
               <div className="p-4 sm:p-6">
                 <h2 className="font-display text-lg font-bold text-ink">สรุปใบสั่งซื้อทดลอง</h2>
 
-                <div className="mt-4 flex items-baseline justify-between border-y border-dashed border-ink/25 bg-paper px-4 py-3.5">
-                  <span className="store-label text-soot">ยอดรวมสุทธิ</span>
-                  <span className="font-mono text-2xl font-bold text-ink tabular-nums">
-                    {formatThb(cart.subtotalThbSatang)}
-                  </span>
-                </div>
+                <dl className="mt-4 border-y border-dashed border-ink/25 text-sm">
+                  <div className="flex items-baseline justify-between gap-3 px-4 py-2.5">
+                    <dt className="text-soot">ยอดสินค้า ({totalUnits} ชิ้น)</dt>
+                    <dd className="font-mono font-semibold text-ink tabular-nums">
+                      {formatThb(cart.subtotalThbSatang)}
+                    </dd>
+                  </div>
+                  <div className="flex items-baseline justify-between gap-3 border-t border-dashed border-ink/20 px-4 py-2.5">
+                    <dt className="text-soot">ค่าจัดส่ง</dt>
+                    <dd className="font-semibold text-ink">
+                      <span className="font-mono tabular-nums">฿0</span> (ทดลอง)
+                    </dd>
+                  </div>
+                  <div className="flex items-baseline justify-between gap-3 border-t border-dashed border-ink/25 bg-paper px-4 py-3.5">
+                    <dt className="store-label text-ink">ยอดรวม</dt>
+                    <dd className="font-mono text-2xl font-bold text-ink tabular-nums">
+                      {formatThb(cart.subtotalThbSatang)}
+                    </dd>
+                  </div>
+                </dl>
 
                 <p className="mt-3 text-sm leading-relaxed text-soot">
                   ระบบจะจองสต็อกตัวอย่างเมื่อสร้างออเดอร์ และออกลิงก์ชำระเงินแบบทดลองให้ทันที

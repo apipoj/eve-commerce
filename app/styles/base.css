@@ -150,6 +150,20 @@
 .desk-crop-bl { bottom: -1px; left: -1px; border-width: 0 0 2px 2px; }
 .desk-crop-br { bottom: -1px; right: -1px; border-width: 0 2px 2px 0; }
 
+/* Blueprint Spec Plate crop marks: drawn inside the plate, in blueprint. */
+.plate-crop {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  border-color: color-mix(in srgb, var(--blueprint) 60%, transparent);
+  border-style: solid;
+  pointer-events: none;
+}
+.plate-crop-tl { top: 10px; left: 6px; border-width: 1px 0 0 1px; }
+.plate-crop-tr { top: 10px; right: 6px; border-width: 1px 1px 0 0; }
+.plate-crop-bl { bottom: 6px; left: 6px; border-width: 0 0 1px 1px; }
+.plate-crop-br { bottom: 6px; right: 6px; border-width: 0 1px 1px 0; }
+
 @keyframes chat-dot {
   0%, 80%, 100% { opacity: 0.25; transform: translateY(0); }
   40% { opacity: 1; transform: translateY(-1px); }

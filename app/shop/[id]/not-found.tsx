@@ -1,0 +1,38 @@
+import Link from "next/link";
+import { MessageSquare, PackageX } from "lucide-react";
+import { buttonVariants } from "@/components/ui/button";
+
+export default function ProductNotFound() {
+  return (
+    <section className="mx-auto max-w-2xl px-3 pt-8 pb-16 sm:px-6 sm:pt-12">
+      <div className="relative border border-ink/25 bg-chalk px-5 py-12 text-center sm:px-8">
+        <span aria-hidden className="desk-crop-mark desk-crop-tl" />
+        <span aria-hidden className="desk-crop-mark desk-crop-tr" />
+        <span aria-hidden className="desk-crop-mark desk-crop-bl" />
+        <span aria-hidden className="desk-crop-mark desk-crop-br" />
+        <div className="mx-auto flex size-16 items-center justify-center border border-blueprint/40 bg-paper text-blueprint">
+          <PackageX aria-hidden className="size-7" strokeWidth={1.25} />
+        </div>
+        <h1 className="mt-5 font-display text-2xl font-bold text-ink sm:text-3xl">ไม่พบสินค้านี้</h1>
+        <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-soot sm:text-base">
+          ลิงก์อาจพิมพ์ผิด หรือสินค้านี้ไม่อยู่ในแค็ตตาล็อกตัวอย่างแล้ว ลองค้นหาจากหน้าร้านหรือถามในแชทเว็บ
+        </p>
+        <p className="mx-auto mt-1 max-w-md text-sm text-graphite" lang="en">
+          This item is not in the demo catalog.
+        </p>
+        <div className="mt-6 flex flex-wrap items-center justify-center gap-x-5 gap-y-3">
+          <Link className={buttonVariants({ variant: "store", size: "store" })} href="/shop">
+            กลับไปหน้าร้าน
+          </Link>
+          <Link
+            className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-ink underline underline-offset-4 hover:text-hivis-ink"
+            href="/chat"
+          >
+            <MessageSquare aria-hidden className="size-4" />
+            ถามในแชทเว็บ
+          </Link>
+        </div>
+      </div>
+    </section>
+  );
+}

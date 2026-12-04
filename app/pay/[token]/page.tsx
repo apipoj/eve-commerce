@@ -1,18 +1,26 @@
 import Link from "next/link";
-import { ArrowLeft, Check } from "lucide-react";
+import { ArrowLeft, Check, MessageSquare } from "lucide-react";
+import { CheckoutSteps } from "@/components/shop/checkout-steps";
 import { DemoStamp } from "@/components/shop/demo-stamp";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { formatThb } from "@/lib/catalog/money";
 import { appCheckout } from "@/lib/commerce/app-checkout";
+import { presentOrderListItem } from "@/lib/commerce/order-view";
 import { paymentErrorCopy } from "@/lib/storefront/error-copy";
 import { orderReference } from "@/lib/storefront/order-reference";
 import { cn } from "@/lib/class-names";
 import { markDemoPaymentPaid } from "../actions";
 
 export const metadata = {
-  title: "Demo payment",
+  title: "ชำระเงินทดลอง / Demo payment",
   description: "A mock payment page that never collects card numbers.",
 };
+
+function toIso(value: Date | string | null) {
+  if (!value) return undefined;
+  const date = value instanceof Date ? value : new Date(value);
+  return Number.isNaN(date.getTime()) ? undefined : date.toISOString();
+}
 
 export default async function PayPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
@@ -46,15 +54,24 @@ export default async function PayPage({ params }: { params: Promise<{ token: str
 
   const order = result.value;
   const paid = order.status === "paid";
+  const reference = orderReference(order.id);
+  const view = presentOrderListItem(order);
+  const timeline = [
+    { label: "สร้างออเดอร์", time: view.createdAtLocal, iso: toIso(order.createdAt), done: true },
+    { label: "ชำระเงินทดลอง", time: view.paidAtLocal, iso: toIso(order.paidAt), done: paid },
+    { label: "รอจัดส่ง (ทดลอง)", time: null, iso: undefined, done: false },
+  ];
 
   return (
     <section className="mx-auto max-w-2xl px-3 pt-5 pb-5 sm:px-6 sm:pt-8 sm:pb-12">
+      <CheckoutSteps current={paid ? "receipt" : "pay"} />
+
       <div className="mb-5 flex flex-wrap items-baseline justify-between gap-2">
         <h1 className="font-display text-2xl leading-tight font-bold tracking-tight text-ink sm:text-3xl">
           {paid ? "ชำระเงินทดลองสำเร็จแล้ว" : "ใบแจ้งชำระเงินทดลอง"}
         </h1>
         <span className="text-sm font-medium text-soot">
-          เลขอ้างอิง <span className="font-mono font-semibold text-ink">{orderReference(order.id)}</span>
+          เลขอ้างอิง <span className="font-mono font-semibold text-ink">{reference}</span>
         </span>
       </div>
 
@@ -64,12 +81,75 @@ export default async function PayPage({ params }: { params: Promise<{ token: str
           tone={paid ? "paid" : "demo"}
         />
 
+        {paid ? (
+          <div className="border-b border-dashed border-ink/20 px-4 py-4 sm:px-6">
+            <p className="flex items-start gap-2 text-base font-medium text-ink">
+              <Check aria-hidden className="mt-0.5 size-5 shrink-0 text-success" />
+              <span>ออเดอร์ทดลองนี้บันทึกแล้ว ไม่มีการส่งพัสดุและไม่มีการเก็บเงินจริง</span>
+            </p>
+            {view.paidAtLocal ? (
+              <p className="mt-1 pl-7 text-sm text-soot">
+                ชำระเมื่อ:{" "}
+                <time className="font-mono text-ink tabular-nums" dateTime={toIso(order.paidAt)}>
+                  {view.paidAtLocal}
+                </time>
+              </p>
+            ) : null}
+
+            <h2 className="sr-only">สถานะออเดอร์ทดลอง</h2>
+            <ol className="mt-4 grid gap-3 sm:grid-cols-3 sm:gap-0">
+              {timeline.map((node, index) => (
+                <li
+                  className="relative flex gap-3 sm:flex-col sm:gap-2 sm:pr-3"
+                  key={node.label}
+                >
+                  <div className="flex items-center sm:w-full">
+                    <span
+                      aria-hidden
+                      className={cn(
+                        "flex size-6 shrink-0 items-center justify-center border-2",
+                        node.done ? "border-blueprint bg-blueprint text-paper" : "border-ink/40 bg-paper",
+                      )}
+                    >
+                      {node.done ? <Check className="size-3.5" strokeWidth={3} /> : null}
+                    </span>
+                    {index < timeline.length - 1 ? (
+                      <span
+                        aria-hidden
+                        className={cn(
+                          "hidden flex-1 sm:block",
+                          timeline[index + 1]?.done ?"h-0.5 bg-blueprint" : "h-0 border-t-2 border-dashed border-ink/30",
+                        )}
+                      />
+                    ) : null}
+                  </div>
+                  <div className="min-w-0">
+                    <p className={cn("text-sm font-semibold", node.done ? "text-ink" : "text-graphite")}>
+                      {node.label}
+                      <span className="sr-only">{node.done ? " (เสร็จแล้ว)" : " (ยังไม่เกิดขึ้น ร้านทดลองไม่มีการจัดส่ง)"}</span>
+                    </p>
+                    {node.time ? (
+                      <time className="font-mono text-xs text-graphite tabular-nums" dateTime={node.iso}>
+                        {node.time}
+                      </time>
+                    ) : (
+                      <p className="text-sm text-graphite">ไม่มีการจัดส่งจริง</p>
+                    )}
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </div>
+        ) : null}
+
         <ul className="divide-y divide-dashed divide-ink/20">
           {order.items.map((item) => (
             <li className="flex items-start justify-between gap-4 px-4 py-4 sm:px-6" key={item.id}>
               <div className="min-w-0">
                 <p className="font-display text-base font-bold text-ink">{item.nameTh}</p>
-                <p className="text-sm text-graphite">{item.nameEn}</p>
+                <p className="text-sm text-graphite" lang="en">
+                  {item.nameEn}
+                </p>
                 <p className="mt-1 text-sm text-soot">
                   จำนวน <span className="font-mono font-semibold text-ink tabular-nums">× {item.quantity}</span>
                 </p>
@@ -89,20 +169,33 @@ export default async function PayPage({ params }: { params: Promise<{ token: str
         </div>
 
         <div className="border-b border-dashed border-ink/20 px-4 py-4 text-sm sm:px-6">
-          <p className="store-label text-graphite">ที่อยู่จัดส่ง</p>
+          <p className="store-label text-graphite">ที่อยู่จัดส่ง (ทดลอง)</p>
           <p className="mt-1 text-base text-ink">{order.deliveryAddress}</p>
         </div>
 
         {paid ? (
-          <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6">
-            <p className="flex items-center gap-2 text-sm font-medium text-blueprint">
-              <Check aria-hidden className="size-5" />
-              สิ้นสุดใบเสร็จทดลอง
-            </p>
-            <Link className={buttonVariants({ variant: "store-outline", size: "store" })} href="/shop">
-              <ArrowLeft aria-hidden className="size-4" />
-              กลับไปหน้าร้าน
-            </Link>
+          <div className="px-4 py-5 sm:px-6">
+            <h2 className="font-display text-base font-bold text-ink">ทำอะไรต่อได้บ้าง</h2>
+            <ul className="mt-3 flex flex-col gap-3 text-sm">
+              <li>
+                <Link className={cn(buttonVariants({ variant: "store", size: "store" }), "w-full sm:w-auto")} href="/shop">
+                  <ArrowLeft aria-hidden className="size-4" />
+                  กลับไปหน้าร้าน
+                </Link>
+              </li>
+              <li>
+                <Link
+                  className="inline-flex min-h-11 items-center gap-1.5 font-semibold text-ink underline underline-offset-4 hover:text-hivis-ink"
+                  href="/chat"
+                >
+                  <MessageSquare aria-hidden className="size-4" />
+                  ถามแชทเรื่องออเดอร์นี้
+                </Link>
+              </li>
+              <li className="text-soot">
+                เก็บเลขอ้างอิง <span className="font-mono font-semibold text-ink">{reference}</span> ไว้ใช้ถามในแชท
+              </li>
+            </ul>
           </div>
         ) : (
           <form
@@ -112,7 +205,7 @@ export default async function PayPage({ params }: { params: Promise<{ token: str
             }}
             className="px-4 py-5 sm:px-6"
           >
-            <Button className="w-full" size="store" type="submit" variant="store-accent">
+            <Button className="w-full" lang="en" size="store" type="submit" variant="store-accent">
               Pay (demo)
             </Button>
             <p className="mt-3 text-center text-sm text-soot">

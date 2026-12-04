@@ -100,7 +100,7 @@ export function AddToCartButton({
                 className="inline-flex min-h-11 items-center font-semibold text-hivis-ink underline underline-offset-4 hover:text-ink"
                 href="/cart"
               >
-                ไปที่ตะกร้า
+                ดูตะกร้า
               </Link>
             ) : null}
           </div>

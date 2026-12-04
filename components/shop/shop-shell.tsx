@@ -46,7 +46,7 @@ export async function ShopShell({
             className="inline-flex min-h-11 shrink-0 items-center gap-1 text-ink transition-colors hover:text-hivis-ink sm:gap-2"
             href="/shop"
           >
-            <span className="font-display text-[15px] font-bold tracking-tight sm:text-2xl">
+            <span className="font-display text-[15px] font-bold tracking-tight sm:text-2xl" lang="en">
               Eve Commerce
             </span>
             <span className="inline-block shrink-0 border border-ink bg-marker px-1 py-0.5 font-mono text-xs leading-none font-bold text-ink sm:px-1.5">
@@ -117,7 +117,9 @@ export async function ShopShell({
             <div className="grid gap-10 md:grid-cols-12">
               <div className="md:col-span-5">
                 <div className="flex items-center gap-2.5">
-                  <span className="font-display text-2xl font-bold text-paper">Eve Commerce</span>
+                  <span className="font-display text-2xl font-bold text-paper" lang="en">
+                    Eve Commerce
+                  </span>
                   <span className="border border-paper/30 bg-marker px-2 py-0.5 font-mono text-xs font-bold text-ink">
                     DEMO
                   </span>
@@ -126,18 +128,12 @@ export async function ShopShell({
                   ร้านค้าตัวอย่างสำหรับทดสอบแชทซื้อของ สินค้าทั้งหมดเป็นรายการสมมติ คิดราคาเป็นบาท
                   และหน้าชำระเงินเป็นแบบทดลอง ไม่รับเลขบัตรและไม่ตัดเงินจริง
                 </p>
-                <div className="mt-5">
-                  <Link
-                    className={cn(
-                      buttonVariants({ variant: "store-accent", size: "store" }),
-                      "border-hivis",
-                    )}
-                    href="/chat"
-                  >
-                    <MessageSquare aria-hidden className="size-4" />
-                    <span>ถามร้านในแชทเว็บ</span>
-                  </Link>
-                </div>
+                <Link
+                  className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold text-marker underline underline-offset-4 hover:text-paper"
+                  href="/shop/about"
+                >
+                  อ่านกติกาและคำถามที่พบบ่อย
+                </Link>
               </div>
 
               <div className="md:col-span-4">
@@ -191,6 +187,14 @@ export async function ShopShell({
                       หน้าชำระเงินทดลอง
                     </Link>
                   </li>
+                  <li>
+                    <Link
+                      className="inline-flex min-h-11 items-center text-sm text-paper/85 transition-colors hover:text-marker"
+                      href="/shop/about"
+                    >
+                      เกี่ยวกับร้านทดลอง
+                    </Link>
+                  </li>
                 </ul>
               </div>
             </div>
@@ -230,6 +234,12 @@ export async function ShopShell({
                 href="/chat"
               >
                 แชทเว็บ
+              </Link>
+              <Link
+                className="inline-flex min-h-11 items-center text-sm font-medium text-ink underline-offset-4 hover:text-hivis-ink hover:underline"
+                href="/shop/about"
+              >
+                เกี่ยวกับร้านทดลอง
               </Link>
             </nav>
           </div>

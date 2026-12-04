@@ -1,29 +1,81 @@
+import type { Metadata } from "next";
 import Link from "next/link";
-import { MessageSquare } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
-import { ProductMedia } from "@/components/shop/product-media";
-import { formatThb } from "@/lib/catalog/money";
-import { asCatalogCategory, categoryCopy, categoryList } from "@/lib/catalog/category-copy";
-import { catalogCategories, type CatalogCategory } from "@/lib/catalog/seed-data";
+import { CollectionHeader, NoResults } from "@/components/shop/collection-sections";
+import { AgentBand, DepartmentIndex, FeaturedShelf, HomeHero, TrustStrip } from "@/components/shop/home-sections";
+import { ProductCard } from "@/components/shop/product-card";
+import { categoryCopy, categoryList } from "@/lib/catalog/category-copy";
+import { productImageSrc } from "@/lib/catalog/product-images";
+import type { CatalogCategory } from "@/lib/catalog/seed-data";
 import { searchProducts } from "@/lib/catalog/store";
+import { departmentStats, isCatalogCategory } from "@/lib/storefront/catalog-facts";
+import { collectionScope } from "@/lib/storefront/collection-copy";
+import { collectionPath, NOINDEX } from "@/lib/storefront/seo";
 import { cn } from "@/lib/class-names";
 
-export const metadata = {
-  title: "Shop",
-  description: "Browse a demo catalog of general goods in Thai and English, priced in THB.",
-};
-
 const PAGE_SIZE = 12;
+const HERO_PRODUCT_IDS = ["cotton-bath-towel", "ceramic-dinner-plate"];
 
 type SortKey = "default" | "price-asc" | "price-desc";
+type RawParam = string | string[] | undefined;
+type ShopSearchParams = { category?: RawParam; q?: RawParam; sort?: RawParam; limit?: RawParam };
 
-function isCategory(value: string): value is CatalogCategory {
-  return (catalogCategories as readonly string[]).includes(value);
+/** A repeated query parameter arrives as an array; the first value wins. */
+function firstParam(value: RawParam): string | undefined {
+  return Array.isArray(value) ? value[0] : value;
+}
+
+function readParams(raw: ShopSearchParams) {
+  return {
+    category: firstParam(raw.category),
+    q: firstParam(raw.q),
+    sort: firstParam(raw.sort),
+    limit: firstParam(raw.limit),
+  };
 }
 
 function parseSort(value?: string): SortKey {
   if (value === "price-asc" || value === "price-desc") return value;
   return "default";
+}
+
+function parseCategory(value?: string): CatalogCategory | "" {
+  return isCatalogCategory(value) ? value : "";
+}
+
+export async function generateMetadata({
+  searchParams,
+}: {
+  searchParams: Promise<ShopSearchParams>;
+}): Promise<Metadata> {
+  const params = readParams(await searchParams);
+  const category = parseCategory(params.category);
+  const query = params.q?.trim();
+  const canonical = collectionPath(category);
+
+  const title = category
+    ? `หมวด${categoryCopy[category].nameTh} / ${categoryCopy[category].nameEn}`
+    : "ของใช้ประจำวัน / Everyday goods";
+  const description = category
+    ? `${collectionScope[category].th} ${collectionScope[category].en} ร้านค้าตัวอย่าง ชำระเงินแบบทดลอง / Demo store, mock payment.`
+    : "ร้านค้าตัวอย่างของใช้ประจำวัน 30 รายการ ราคาเป็นบาท สั่งและชำระเงินแบบทดลอง ไม่ตัดเงินจริง / A demo store of 30 everyday goods in THB with mock checkout and a Thai and English shopping chat.";
+
+  return {
+    title,
+    description,
+    alternates: { canonical },
+    openGraph: {
+      title,
+      description,
+      url: canonical,
+      siteName: "Eve Commerce (demo)",
+      locale: "th_TH",
+      type: "website",
+      images: [{ url: "/images/products/cotton-bath-towel.webp", alt: "ผ้าขนหนูอาบน้ำฝ้าย" }],
+    },
+    // Search results stay out of the index whatever the INDEXABLE flag says.
+    ...(query ? { robots: NOINDEX } : {}),
+  };
 }
 
 function shopHref({
@@ -46,20 +98,20 @@ function shopHref({
   return qs ? `/shop?${qs}` : "/shop";
 }
 
-export default async function ShopPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ category?: string; q?: string; sort?: string; limit?: string }>;
-}) {
-  const params = await searchParams;
-  const query = params.q?.trim() ?? "";
-  const category = params.category && isCategory(params.category) ? params.category : "";
-  const sort = parseSort(params.sort);
-  const rawItems = await searchProducts({
-    category: category || undefined,
-    query,
-  });
+const chipClass = (active: boolean) =>
+  cn(
+    "inline-flex min-h-11 shrink-0 items-center border px-3 text-sm font-medium whitespace-nowrap transition-colors",
+    active ? "border-ink bg-ink text-paper" : "border-ink/25 bg-chalk text-ink hover:border-ink hover:bg-paper",
+  );
 
+export default async function ShopPage({ searchParams }: { searchParams: Promise<ShopSearchParams> }) {
+  const params = readParams(await searchParams);
+  const query = params.q?.trim() ?? "";
+  const category = parseCategory(params.category);
+  const sort = parseSort(params.sort);
+  const isHome = !category && !query;
+
+  const rawItems = await searchProducts({ category: category || undefined, query });
   const sortedItems = [...rawItems].sort((a, b) => {
     if (sort === "price-asc") return a.priceThbSatang - b.priceThbSatang;
     if (sort === "price-desc") return b.priceThbSatang - a.priceThbSatang;
@@ -72,190 +124,148 @@ export default async function ShopPage({
   const nextProduct = sortedItems[items.length];
   const departments = categoryList();
   const hasFilter = Boolean(category || query || sort !== "default");
+  const stats = departmentStats(rawItems);
+
+  // Photo-first applies only to the home featured shelf; the grid keeps name order.
+  const photographed = isHome ? rawItems.filter((product) => productImageSrc(product.id)) : [];
+  const collage = HERO_PRODUCT_IDS.map((id) => photographed.find((product) => product.id === id)).filter(
+    (product) => product !== undefined,
+  );
+  const featured = photographed.filter((product) => !HERO_PRODUCT_IDS.includes(product.id)).slice(0, 4);
 
   return (
     <div className="mx-auto max-w-7xl px-3 pt-4 pb-10 sm:px-6 sm:pt-6">
-      <section className="flex flex-col gap-3 border-b border-ink/20 pb-4 md:flex-row md:items-end md:justify-between">
-        <div className="min-w-0">
+      {isHome ? (
+        <>
+          <HomeHero collage={collage} total={rawItems.length} />
+          <TrustStrip />
+          <DepartmentIndex stats={stats} />
+          <FeaturedShelf products={featured} />
+        </>
+      ) : category ? (
+        <CollectionHeader category={category} stats={stats.get(category)} />
+      ) : (
+        <section className="border-b border-ink/20 pb-4">
           <h1 className="font-display text-2xl leading-tight font-bold tracking-tight text-ink sm:text-3xl">
-            {category ? (
-              <>หมวด{categoryCopy[category].nameTh}</>
-            ) : query ? (
-              <>ผลการค้นหา “{query}”</>
-            ) : (
-              <>ของใช้ทั่วไป</>
-            )}
+            ผลการค้นหา “{query}”
           </h1>
           <p className="mt-1 text-sm text-soot sm:text-base">
-            แค็ตตาล็อกสินค้าตัวอย่าง ราคาเป็นบาท ถามและใส่ตะกร้าได้ในแชทเว็บ
+            พบ <span className="font-mono font-semibold text-ink tabular-nums">{sortedItems.length}</span> รายการในแค็ตตาล็อกตัวอย่าง
           </p>
-        </div>
+        </section>
+      )}
 
-        <div className="flex flex-wrap items-center gap-3">
-          <span className="text-sm font-medium text-soot">
-            แสดง <strong className="font-mono font-bold text-ink tabular-nums">{items.length}</strong> จาก {sortedItems.length} รายการ
-          </span>
-          <Link
-            className={buttonVariants({ variant: "store-outline", size: "store" })}
-            href="/chat"
-          >
-            <MessageSquare aria-hidden className="size-4" />
-            <span>ถามร้านในแชท</span>
-          </Link>
-        </div>
-      </section>
+      <section
+        aria-labelledby="catalog-title"
+        className={cn("scroll-mt-24", isHome ? "mt-12" : "mt-5")}
+        id="catalog"
+      >
+        {isHome ? (
+          <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="font-display text-2xl font-bold text-ink" id="catalog-title">
+              สินค้าทั้งหมด
+            </h2>
+            <p className="text-sm text-graphite" lang="en">
+              Full demo catalog
+            </p>
+          </div>
+        ) : (
+          <h2 className="sr-only" id="catalog-title">
+            รายการสินค้า
+          </h2>
+        )}
 
-      <section aria-label="ตัวกรองหมวดสินค้าและเรียงลำดับ" className="mt-4 flex flex-col gap-3">
-        <div className="relative min-w-0">
-          <nav
-            aria-label="หมวดสินค้า"
-            className="scrollbar-hide cat-scroll-fade flex items-center gap-1.5 overflow-x-auto pr-8 pb-1 lg:flex-wrap lg:pr-0 lg:pb-0"
-          >
-            <Link
-              aria-current={!category ? "page" : undefined}
-              className={cn(
-                "inline-flex min-h-11 shrink-0 items-center border px-3 text-sm font-medium whitespace-nowrap transition-colors",
-                !category
-                  ? "border-ink bg-ink text-paper"
-                  : "border-ink/25 bg-chalk text-ink hover:border-ink hover:bg-paper",
-              )}
-              href={shopHref({ query, sort })}
+        <div aria-label="ตัวกรองหมวดสินค้าและเรียงลำดับ" className="flex flex-col gap-3" role="group">
+          <div className="relative min-w-0">
+            <nav
+              aria-label="หมวดสินค้า"
+              className="scrollbar-hide cat-scroll-fade flex items-center gap-1.5 overflow-x-auto pr-8 pb-1 lg:flex-wrap lg:pr-0 lg:pb-0"
             >
-              ทั้งหมด
-            </Link>
-            {departments.map((department) => {
-              const active = category === department.id;
-              return (
+              <Link
+                aria-current={!category ? "page" : undefined}
+                className={chipClass(!category)}
+                href={shopHref({ query, sort })}
+              >
+                ทั้งหมด
+              </Link>
+              {departments.map((department) => (
                 <Link
-                  aria-current={active ? "page" : undefined}
-                  className={cn(
-                    "inline-flex min-h-11 shrink-0 items-center border px-3 text-sm font-medium whitespace-nowrap transition-colors",
-                    active
-                      ? "border-ink bg-ink text-paper"
-                      : "border-ink/25 bg-chalk text-ink hover:border-ink hover:bg-paper",
-                  )}
+                  aria-current={category === department.id ? "page" : undefined}
+                  className={chipClass(category === department.id)}
                   href={shopHref({ category: department.id, query, sort })}
                   key={department.id}
                 >
                   {department.nameTh}
                 </Link>
-              );
-            })}
-          </nav>
-        </div>
+              ))}
+            </nav>
+          </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-ink/10 pt-2.5">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-sm text-graphite">เรียงตาม:</span>
-            <div className="flex items-center gap-1" role="group" aria-label="เรียงลำดับสินค้า">
-              {(
-                [
-                  { id: "default", label: "ชื่อสินค้า" },
-                  { id: "price-asc", label: "ราคาต่ำไปสูง" },
-                  { id: "price-desc", label: "ราคาสูงไปต่ำ" },
-                ] as const
-              ).map((option) => {
-                const active = sort === option.id;
-                return (
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-ink/10 pt-2.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-sm text-graphite">เรียงตาม:</span>
+              <div aria-label="เรียงลำดับสินค้า" className="flex flex-wrap items-center gap-1" role="group">
+                {(
+                  [
+                    { id: "default", label: "ชื่อสินค้า" },
+                    { id: "price-asc", label: "ราคาต่ำไปสูง" },
+                    { id: "price-desc", label: "ราคาสูงไปต่ำ" },
+                  ] as const
+                ).map((option) => (
                   <Link
-                    aria-current={active ? "true" : undefined}
-                    className={cn(
-                      "inline-flex min-h-11 items-center border px-3 text-sm font-medium whitespace-nowrap transition-colors",
-                      active
-                        ? "border-blueprint bg-blueprint text-paper"
-                        : "border-ink/20 bg-chalk text-ink hover:border-ink",
-                    )}
+                    aria-current={sort === option.id ? "true" : undefined}
+                    className={chipClass(sort === option.id)}
                     href={shopHref({ category, query, sort: option.id })}
                     key={option.id}
                   >
                     {option.label}
                   </Link>
-                );
-              })}
+                ))}
+              </div>
+            </div>
+            <div className="flex items-center gap-3">
+              <span className="text-sm text-soot">
+                แสดง <strong className="font-mono font-bold text-ink tabular-nums">{items.length}</strong> จาก{" "}
+                {sortedItems.length} รายการ
+              </span>
+              {hasFilter ? (
+                <Link
+                  className="inline-flex min-h-11 items-center px-2 text-sm font-semibold text-hivis-ink underline underline-offset-4 hover:text-ink"
+                  href="/shop"
+                >
+                  ล้างตัวกรอง
+                </Link>
+              ) : null}
             </div>
           </div>
-          {hasFilter ? (
-            <Link
-              className="inline-flex min-h-11 items-center px-2 text-sm font-semibold text-hivis-ink underline underline-offset-4 hover:text-ink"
-              href="/shop"
-            >
-              ล้างตัวกรอง
-            </Link>
+        </div>
+
+        <div className="mt-5">
+          {items.length === 0 ? (
+            <NoResults categoryName={category ? categoryCopy[category].nameTh : undefined} query={query || undefined} />
+          ) : (
+            <ul className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4">
+              {items.map((product) => (
+                <li className="min-w-0 scroll-mt-24" id={product.id} key={product.id}>
+                  <ProductCard product={product} />
+                </li>
+              ))}
+            </ul>
+          )}
+          {nextProduct ? (
+            <div className="mt-5 flex justify-center">
+              <Link
+                className={buttonVariants({ variant: "store-outline", size: "store" })}
+                href={`${shopHref({ category, query, sort, limit: items.length + PAGE_SIZE })}#${encodeURIComponent(nextProduct.id)}`}
+              >
+                ดูสินค้าเพิ่ม
+              </Link>
+            </div>
           ) : null}
         </div>
       </section>
 
-      <section aria-label="รายการสินค้า" className="mt-5" id="feed">
-        {items.length === 0 ? (
-          <div className="border border-dashed border-ink/30 bg-chalk px-6 py-16 text-center">
-            <h2 className="font-display text-2xl font-bold text-ink">ไม่พบสินค้าที่ตรงกับคำค้น</h2>
-            <p className="mx-auto mt-2 max-w-md text-sm text-soot sm:text-base">
-              ลองค้นหาด้วยคำอื่น หรือดูสินค้าทั้งหมดในแค็ตตาล็อกตัวอย่าง
-            </p>
-            <div className="mt-6 flex flex-wrap justify-center gap-3">
-              <Link className={cn(buttonVariants({ variant: "store", size: "store" }))} href="/shop">
-                ดูสินค้าทั้งหมด
-              </Link>
-            </div>
-          </div>
-        ) : (
-          <ul className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4">
-            {items.map((product) => {
-              const cat = asCatalogCategory(product.category);
-              const catCopy = categoryCopy[cat];
-              const priceThb = formatThb(product.priceThbSatang);
-              const inStock = product.stock > 0;
-
-              return (
-                <li className="min-w-0 scroll-mt-24" id={product.id} key={product.id}>
-                  <Link
-                    className="group flex h-full flex-col border border-ink/20 bg-chalk transition-colors hover:border-ink hover:bg-paper"
-                    href={`/shop/${product.id}`}
-                  >
-                    <div className="relative border-b border-ink/15">
-                      <ProductMedia
-                        alt=""
-                        category={cat}
-                        productId={product.id}
-                        sizes="(min-width: 1024px) 25vw, (min-width: 768px) 33vw, 50vw"
-                        variant="card"
-                      />
-                      <span className="absolute top-3 left-3 border border-ink bg-ink px-1.5 py-0.5 font-mono text-xs leading-none font-semibold text-paper tabular-nums">
-                        {product.sku}
-                      </span>
-                    </div>
-
-                    <div className="flex flex-1 flex-col p-3 sm:p-4">
-                      <h2 className="font-display text-base leading-snug font-bold text-ink transition-colors group-hover:text-hivis-ink sm:text-lg">
-                        {product.nameTh}
-                      </h2>
-                      <p className="store-label mt-0.5 mb-2 text-graphite sm:mb-3">{catCopy.nameTh}</p>
-                      <div className="mt-auto border-t border-ink/10 pt-2.5">
-                        <p className="font-mono text-base font-bold text-ink tabular-nums sm:text-lg">
-                          {priceThb}
-                        </p>
-                        <p className={cn("mt-1 text-sm", inStock ? "text-success" : "text-destructive")}>
-                          {inStock ? `มีสินค้า ${product.stock} ชิ้น` : "หมดสต็อก"}
-                        </p>
-                      </div>
-                    </div>
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-        {nextProduct ? (
-          <div className="mt-5 flex justify-center">
-            <Link
-              className={buttonVariants({ variant: "store-outline", size: "store" })}
-              href={`${shopHref({ category, query, sort, limit: items.length + PAGE_SIZE })}#${encodeURIComponent(nextProduct.id)}`}
-            >
-              ดูสินค้าเพิ่ม
-            </Link>
-          </div>
-        ) : null}
-      </section>
+      {isHome ? <AgentBand /> : null}
     </div>
   );
 }
