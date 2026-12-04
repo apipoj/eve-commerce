@@ -2,7 +2,7 @@ import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { createGuestId, GUEST_COOKIE, guestCookieOptions, parseGuestId } from "@/lib/auth/guest";
 
-export function middleware(request: NextRequest) {
+export function proxy(request: NextRequest) {
   if (parseGuestId(request.cookies.get(GUEST_COOKIE)?.value)) {
     return NextResponse.next();
   }
