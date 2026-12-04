@@ -12,7 +12,7 @@ import {
 } from "@/lib/watches/store";
 
 export default defineSchedule({
-  cron: "*/5 * * * *",
+  cron: "*/30 * * * *",
   async run() {
     if (!env.LINQ_CONNECTOR) return;
     await Promise.allSettled((await claimDueWatches()).map(checkWatch));
