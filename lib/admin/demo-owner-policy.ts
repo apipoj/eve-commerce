@@ -1,11 +1,16 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 
-type DemoConfig = { DEMO_OWNER_ENABLED?: string; DEMO_OWNER_ACCESS_CODE?: string; VERCEL_ENV?: string; };
+export type DemoConfig = { DEMO_OWNER_ENABLED?: string; DEMO_OWNER_ACCESS_CODE?: string; VERCEL_ENV?: string; NODE_ENV?: string; };
 export function demoOwnerConfig(config: DemoConfig) {
-  const codeRequired = config.VERCEL_ENV === "production" || Boolean(config.DEMO_OWNER_ACCESS_CODE);
+  const localDev = config.NODE_ENV !== "production" && (config.VERCEL_ENV === undefined || config.VERCEL_ENV === "development");
+  const codeRequired = !localDev || Boolean(config.DEMO_OWNER_ACCESS_CODE);
   const enabled = config.DEMO_OWNER_ENABLED === "true" &&
-    (config.VERCEL_ENV !== "production" || (config.DEMO_OWNER_ACCESS_CODE?.length ?? 0) >= 12);
+    (localDev || (config.DEMO_OWNER_ACCESS_CODE?.length ?? 0) >= 12);
   return { enabled, codeRequired };
+}
+
+export function ownerRoleEnabled(id: string, config: DemoConfig = process.env) {
+  return id !== "demo-owner" || demoOwnerConfig(config).enabled;
 }
 
 export function demoOwnerSignInStatus(config: DemoConfig, input: { code?: string; origin: string | null; requestUrl: string; trusted: boolean; }) {

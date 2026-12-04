@@ -7,6 +7,7 @@ import {
 } from "eve/memory";
 import { z } from "zod";
 import type { env } from "@/lib/environment/env";
+import { isOwnerPrincipal } from "../../lib/admin/identity.ts";
 
 export function resolveProfileMemoryBackend(
   environment: Pick<
@@ -34,6 +35,7 @@ export function resolveProfileMemoryBackend(
 }
 
 export function resolveProfileMemoryScope(context: MemoryScopeContext) {
+  if (isOwnerPrincipal(context.session.auth.current ?? context.session.auth.initiator)) return null;
   const caller = context.session.auth.current;
   const workspaceId = z.string().safeParse(caller?.attributes.workspaceId);
   if (caller?.principalType !== "user" || !workspaceId.success) return null;

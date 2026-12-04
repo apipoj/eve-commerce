@@ -1,0 +1,108 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { readFileSync } from "node:fs";
+import { runInNewContext } from "node:vm";
+import ts from "typescript";
+import * as jsxRuntime from "react/jsx-runtime";
+import { Children, isValidElement, type ReactNode } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { z } from "zod";
+import { auditTargetLabel } from "./audit-copy.ts";
+import { ownerToolLabels } from "./approval-copy.ts";
+import { formatThb } from "../catalog/money.ts";
+import { formatShopDateTimeTh } from "../commerce/shop-time.ts";
+
+function source(path: string) {
+  return ts.transpileModule(readFileSync(new URL(path, import.meta.url), "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX } }).outputText;
+}
+function run(code: string, exports: object, deps: Record<string, unknown>) {
+  runInNewContext(code, { exports, require(name: string) { assert.ok(Object.hasOwn(deps, name), name); return deps[name]; } });
+}
+const container = ({ children }: { children?: ReactNode; }) => jsxRuntime.jsx("div", { children });
+
+test("audit targets name products, discount products and order references, including declined writes", () => {
+  const product = { nameTh: "ผ้าฝ้าย" };
+  const action = { targetType: "product", targetId: "cotton", before: product, input: {} };
+  assert.equal(auditTargetLabel(action), "ผ้าฝ้าย");
+  assert.equal(auditTargetLabel({ ...action, before: [product, { nameTh: "หมอน" }] }), "ผ้าฝ้าย, หมอน");
+  assert.equal(auditTargetLabel({ ...action, targetType: "order", targetId: "ord_123456", before: {} }), "ออเดอร์ ORD-123456");
+  for (const toolInput of [{ expected: product }, { expectedProducts: [product] }]) {
+    assert.equal(auditTargetLabel({ ...action, before: {}, input: { toolInput } }), "ผ้าฝ้าย");
+  }
+  assert.equal(auditTargetLabel({ ...action, before: {}, input: { toolInput: { orderId: "ord_abcdef" } } }), "ออเดอร์ ORD-ABCDEF");
+});
+
+test("recent actions display their target and reserve success colour for applied writes", async () => {
+  const exports: { default?: () => Promise<ReactNode>; } = {};
+  const recentActions = ["applied", "declined", "failed", "unknown"].map((status, i) => ({
+    id: String(i), tool: "owner-set-stock", targetType: "product", targetId: `product-${i}`, before: { nameTh: `สินค้าทดลอง ${i}` }, input: {}, status, createdAt: new Date("2026-12-04T10:00:00Z"),
+  }));
+  run(source("../../app/admin/(owner)/page.tsx"), exports, {
+    "react/jsx-runtime": jsxRuntime,
+    "lucide-react": { Banknote: () => null, Package: () => null, AlertTriangle: () => null, ClipboardList: () => null },
+    "@/components/admin/admin-workspace": { AdminWorkspace: container },
+    "@/lib/admin/dashboard": { createDashboard: () => ({ overview: async () => ({ sales: { revenueThb: 0, paidCount: 0, averageOrderThb: 0, ordersByStatus: {} }, lowStock: [], topProducts: [], recentActions }) }) },
+    "@/lib/admin/authz": { requirePageOwner: async () => ({ userId: "owner" }) },
+    "@/lib/db": { db: {} }, "@/lib/catalog/money": { formatThb },
+    "@/lib/commerce/shop-time": { formatShopDateTimeTh },
+    "@/lib/environment/gateway": { liveGatewayConfigured: () => false },
+    "@/lib/admin/approval-copy": { ownerToolLabels }, "@/lib/admin/audit-copy": { auditTargetLabel },
+  });
+  const html = renderToStaticMarkup(await exports.default!());
+  const rows = html.split("<li ").slice(1);
+  assert.equal(rows.length, 4);
+  rows.forEach((row, i) => {
+    assert.ok(row.includes(`สินค้าทดลอง ${i}`));
+    assert.equal(row.includes("text-success"), i === 0);
+    assert.ok(row.includes(i === 0 ? "บันทึกแล้ว" : "ไม่ได้บันทึก"));
+  });
+});
+
+test("TH/EN toggle sends language context with messages and approvals without changing visible text", async () => {
+  const states: unknown[] = [];
+  let cursor = 0;
+  const calls: Array<{ text: unknown; options: { clientContext: string; }; }> = [];
+  const approvals: Array<{ answers: unknown; options: { clientContext: string; }; }> = [];
+  const Button = container;
+  const exports: { Chat?: (props: unknown) => ReactNode; } = {};
+  run(`${source("../../components/admin/owner-chat.tsx")}\nexports.Chat = OwnerChatSession;`, exports, {
+    "react/jsx-runtime": jsxRuntime,
+    react: {
+      useState(initial: unknown) {
+        const index = cursor++;
+        if (!(index in states)) states[index] = typeof initial === "function" ? initial() : initial;
+        return [states[index], (value: unknown) => { states[index] = value; }];
+      },
+      useEffect: () => {}, useRef: () => ({ current: null }),
+    },
+    "eve/react": { useEveAgent: () => ({ status: "idle", messages: [], view: {}, send: async (text: unknown, options: { clientContext: string; }) => { calls.push({ text, options }); }, respond: async (answers: unknown, options: { clientContext: string; }) => { approvals.push({ answers, options }); } }) },
+    "eve/events": { interactions: () => [{ interactionId: "question", status: "open", request: { kind: "question", prompt: "ยืนยันหรือไม่", options: [{ id: "yes", label: "ใช่" }] } }] },
+    "next/navigation": { useRouter: () => ({ refresh: () => {} }) }, zod: { z },
+    "@/components/ui/button": { Button }, "@/components/ui/input": { Input: container },
+    "@/components/ui/skeleton": { Skeleton: container },
+    "@/components/shop/chat-markdown": { ChatMarkdown: container },
+    "./approval-card": { OwnerApprovalCard: container }, "./sign-out": { OWNER_CHAT_STORAGE_PREFIX: "owner:" },
+    "@/lib/class-names": { cn: (...values: string[]) => values.join(" ") },
+  });
+  type Clickable = { children?: ReactNode; onClick?: () => unknown; };
+  function buttons(node: ReactNode): Clickable[] {
+    const found: Clickable[] = [];
+    Children.forEach(node, (child) => {
+      if (!isValidElement<Clickable>(child)) return;
+      if (child.type === Button) found.push(child.props);
+      found.push(...buttons(child.props.children));
+    });
+    return found;
+  }
+  function render() { cursor = 0; return buttons(exports.Chat!({ storageKey: "test-owner", liveTurnsEnabled: true })); }
+  for (const [lang, prompt, context] of [["TH", "สินค้าตัวไหนใกล้หมด", "Reply in Thai."], ["EN", "Which products are low in stock?", "Reply in English."]] as const) {
+    render().find((b) => b.children === lang)!.onClick!();
+    await render().find((b) => b.children === prompt)!.onClick!();
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    await render().find((b) => b.children === "ใช่")!.onClick!();
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    assert.equal(calls.at(-1)!.text, prompt);
+    assert.ok(calls.at(-1)!.options.clientContext.includes(context));
+    assert.ok(approvals.at(-1)!.options.clientContext.includes(context));
+  }
+});

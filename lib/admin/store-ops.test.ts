@@ -8,7 +8,8 @@ import { products } from "../db/schema/catalog.ts";
 import { user } from "../db/schema/auth.ts";
 import { orders, orderItems, cartItems } from "../db/schema/commerce.ts";
 import { discounts, ownerAuditLog } from "../db/schema/admin.ts";
-import { createStoreOps, productSnapshot, StaleOwnerWrite, OwnerRequired } from "./store-ops.ts";
+import { createStoreOps, productSnapshot, StaleOwnerWrite, OwnerRequired, InvalidOwnerWrite } from "./store-ops.ts";
+import { salePriceSatang } from "../catalog/pricing.ts";
 import { createDashboard } from "./dashboard.ts";
 import { createCheckout } from "../commerce/checkout.ts";
 import { ownerApprovalPolicy } from "./approval.ts";
@@ -212,4 +213,33 @@ test("category discount rolls back every price and audit when one product is alr
   assert.equal((await f.row()).priceThbSatang, 10000);
   assert.equal((await f.row()).compareAtThbSatang, null);
   assert.equal((await f.db.select().from(ownerAuditLog).where(eq(ownerAuditLog.actorId, f.actorId))).length, 0);
+}));
+
+test("cancel caps returned stock at 10000 and cannot return it twice", dbOptions, async () => run(async (f) => {
+  await f.db.update(products).set({ stock: 9999 }).where(eq(products.id, f.ids[0]!));
+  const orderId = await f.order("new", 5);
+  const input = { orderId, expectedStatus: "new" as const, action: "cancel" as const };
+  await f.ops.perform(f.actorId, "owner-update-order", input);
+  assert.equal((await f.row()).stock, 10000);
+  await assert.rejects(f.ops.perform(f.actorId, "owner-update-order", input), StaleOwnerWrite);
+  assert.equal((await f.row()).stock, 10000);
+}));
+
+test("discount policy and write reject rounded prices at or above the original", dbOptions, async () => run(async (f) => {
+  for (const priceThbSatang of [50, 100, 101, 150]) {
+    await f.db.update(products).set({ priceThbSatang, compareAtThbSatang: null }).where(eq(products.id, f.ids[0]!));
+    const input = { scope: "product" as const, target: f.ids[0]!, percentOff: 1, labelTh: "ลดราคา", labelEn: "Sale", expectedProducts: [await f.snap()] };
+    const auth = { current: { principalType: "user", principalId: `better-auth:${f.actorId}`, authenticator: "better-auth-owner", issuer: "eve-commerce-owner", attributes: { role: "owner" } } };
+    const policy = await ownerApprovalPolicy({ ...auth, initiator: auth.current }, () => f.ops.perform(f.actorId, "owner-create-discount", input, { dryRun: true }));
+    const sale = salePriceSatang(priceThbSatang, 1);
+    if (sale >= priceThbSatang) {
+      assert.equal(typeof policy === "object" && policy.type, "denied");
+      await assert.rejects(f.ops.perform(f.actorId, "owner-create-discount", input), InvalidOwnerWrite);
+      assert.equal((await f.row()).compareAtThbSatang, null);
+    } else {
+      assert.equal(policy, "user-approval");
+      await f.ops.perform(f.actorId, "owner-create-discount", input);
+      assert.equal((await f.row()).priceThbSatang, sale);
+    }
+  }
 }));

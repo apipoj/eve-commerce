@@ -243,7 +243,7 @@ export function createCheckout<TSchema extends Record<string, unknown>>(db: Node
     if (updated.length === 0) {
       const [order] = await db.select().from(orders).where(eq(orders.id, verified.payload.orderId)).limit(1);
       if (!order) return fail("NOT_FOUND", "Order not found.");
-      if (order.status === "paid") return ok(order);
+      if (order.status === "paid" || order.status === "fulfilled") return ok(order);
       return fail("ORDER_NOT_PAYABLE", "This order can no longer be marked paid.");
     }
     return ok(updated[0]);

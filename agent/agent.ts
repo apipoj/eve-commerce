@@ -4,6 +4,8 @@
 import { defineAgent, defineDynamic } from "eve";
 import { getGatewayModel } from "@/lib/shoppers/model";
 import { scopeFromPrincipal } from "@/agent/lib/principal-scope";
+import { isOwnerPrincipal } from "@/lib/admin/identity";
+import { ownerModel } from "./lib/owner-model.ts";
 
 export default defineAgent({
   defaultTools: false,
@@ -14,7 +16,8 @@ export default defineAgent({
     if (initiator && caller.principalId !== initiator.principalId) {
       throw new Error("The authenticated user does not own this conversation.");
     }
-    return getGatewayModel(scopeFromPrincipal(caller));
+    const model = await getGatewayModel(scopeFromPrincipal(caller));
+    return isOwnerPrincipal(caller) ? ownerModel(model) : model;
   }),
   reasoning: "low",
   compaction: { threshold: 0.7 },

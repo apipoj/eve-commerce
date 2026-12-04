@@ -5,7 +5,8 @@ import { authenticateOwner } from "./owner-authenticator.ts";
 import { demoOwnerConfig, demoOwnerSignInStatus } from "./demo-owner-policy.ts";
 import { isOwnerPrincipal, ownerActor } from "./identity.ts";
 import { ownerApprovalPolicy } from "./approval.ts";
-import { StaleOwnerWrite } from "./store-ops.ts";
+import { StaleOwnerWrite, InvalidOwnerWrite, OwnerTargetNotFound } from "./store-ops.ts";
+import { salePriceSatang } from "../catalog/pricing.ts";
 import { operationSchemas, plainProductText } from "./store-input.ts";
 import { ownerApprovalPrompt, approvalChanges } from "./approval-copy.ts";
 import { ownerToolsForAuth, createOwnerTools } from "./owner-tools.ts";
@@ -13,6 +14,8 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import { salesWindow } from "./dashboard.ts";
 import { readFileSync } from "node:fs";
+import { UnauthenticatedError } from "eve/channels/auth";
+import { formatThb } from "../catalog/money.ts";
 
 const principal = { principalType: "user", principalId: "better-auth:demo-owner", issuer: "eve-commerce-owner", authenticator: "better-auth-owner", attributes: { role: "owner" } };
 const shopper = { ...principal, issuer: "eve-commerce-guest", authenticator: "guest-demo", attributes: {} };
@@ -33,15 +36,39 @@ test("authz fails closed on role and session query failures", async () => {
   assert.equal(await hasOwnerRole({ select() { throw new Error("db unavailable"); } } as never, "x"), false);
 });
 test("owner authenticator claims only admin surface with a DB owner session", async () => {
-  const owner = readers({ user: { id: "demo-owner" } }, true);
+  const owner = readers({ user: { id: "owner" } }, true);
   assert.equal(await authenticateOwner(new Request("http://localhost/eve/v1/session"), owner), null);
   const request = new Request("http://localhost/eve/v1/session", { headers: { "x-eve-surface": "admin", cookie: "encoded%3Acookie" } });
-  assert.equal(await authenticateOwner(request, readers(null, true)), null);
-  assert.equal(await authenticateOwner(request, readers({ user: { id: "shopper" } }, false)), null);
+  await assert.rejects(authenticateOwner(request, readers(null, true)), UnauthenticatedError);
+  await assert.rejects(authenticateOwner(request, readers({ user: { id: "shopper" } }, false)), UnauthenticatedError);
   const result = await authenticateOwner(request, owner);
   assert.equal(isOwnerPrincipal(result), true);
   assert.equal(result?.attributes.conversationChannel, "admin-chat");
   assert.match(result?.attributes.workspaceId ?? "", /^personal:/);
+});
+test("access codes may be omitted only on a local development server", () => {
+  for (const config of [
+    { NODE_ENV: "development", VERCEL_ENV: "preview" },
+    { NODE_ENV: "production", VERCEL_ENV: undefined },
+    { NODE_ENV: "production", VERCEL_ENV: "development" },
+  ]) {
+    for (const code of [undefined, "short"]) {
+      assert.equal(demoOwnerConfig({ ...config, DEMO_OWNER_ENABLED: "true", DEMO_OWNER_ACCESS_CODE: code }).enabled, false);
+    }
+    assert.deepEqual(demoOwnerConfig({ ...config, DEMO_OWNER_ENABLED: "true", DEMO_OWNER_ACCESS_CODE: "test-only-owner-code" }), { enabled: true, codeRequired: true });
+  }
+  for (const VERCEL_ENV of [undefined, "development"]) {
+    assert.deepEqual(demoOwnerConfig({ NODE_ENV: "development", VERCEL_ENV, DEMO_OWNER_ENABLED: "true" }), { enabled: true, codeRequired: false });
+  }
+});
+test("disabling demo sign-in revokes an existing demo owner session but keeps real owners", async () => {
+  const config = { NODE_ENV: "development", DEMO_OWNER_ENABLED: "true" };
+  const demo = readers({ user: { id: "demo-owner" } }, true);
+  assert.equal((await getOwnerAccess(headers, demo, config)).status, 200);
+  config.DEMO_OWNER_ENABLED = "false";
+  assert.equal((await getOwnerAccess(headers, demo, config)).status, 403);
+  assert.equal((await getOwnerAccess(headers, readers({ user: { id: "owner" } }, true), config)).status, 200);
+  assert.equal(await hasOwnerRole({ select() { assert.fail("disabled demo must not reach DB"); } } as never, "demo-owner", config), false);
 });
 test("demo sign-in is disabled by default and production requires a long code", () => {
   const request = { origin: "https://shop.example", requestUrl: "https://shop.example/api/auth/demo-owner/sign-in", trusted: true };
@@ -69,6 +96,33 @@ test("approval denies stale values and asks initiating owner on every call", asy
   assert.equal(typeof stale === "object" && stale.type, "denied");
   assert.match(typeof stale === "object" ? stale.reason : "", /Stale, re-read/);
   for (let i = 0; i < 2; i++) assert.equal(await ownerApprovalPolicy(auth, async (id) => assert.equal(id, "demo-owner")), "user-approval");
+});
+test("approval denials use fixed domain reasons and never expose raw errors", async () => {
+  const auth = { current: principal, initiator: principal };
+  const privateDetail = "synthetic SQL detail that must stay internal";
+  for (const [error, expected] of [
+    [new OwnerTargetNotFound(privateDetail), /Target not found/],
+    [new InvalidOwnerWrite(privateDetail), /Invalid change/],
+    [operationSchemas["owner-set-price"].safeParse({}).error, /Invalid change/],
+    [new Error(privateDetail), /Unable to verify/],
+    [privateDetail, /Unable to verify/],
+  ] as const) {
+    const result = await ownerApprovalPolicy(auth, async () => { throw error; });
+    assert.equal(typeof result, "object");
+    if (typeof result !== "object") assert.fail();
+    assert.equal(result.type, "denied");
+    assert.match(result.reason, expected);
+    assert.ok(!result.reason.includes(privateDetail));
+  }
+});
+test("discount approval copy uses the same satang rounding as the write", () => {
+  for (const priceThb of [1, 1.5, 100.5, 199, 215.5, 100000]) {
+    const expected = { ...snapshot, priceThb };
+    const input = { scope: "product" as const, target: snapshot.id, percentOff: 10, labelTh: "ลดราคา", labelEn: "Sale", expectedProducts: [expected] };
+    const after = formatThb(salePriceSatang(Math.round(priceThb * 100), 10));
+    assert.deepEqual(approvalChanges("owner-create-discount", input), [{ label: snapshot.nameTh, before: formatThb(Math.round(priceThb * 100)), after }]);
+    assert.ok(ownerApprovalPrompt("owner-create-discount", input).includes(after));
+  }
 });
 test("owner tools are absent for non-owners; reads have no approval; all six writes are gated", async () => {
   assert.equal(ownerToolsForAuth({ current: shopper, initiator: shopper }, () => { assert.fail(); }), null);
@@ -104,8 +158,8 @@ test("write schemas enforce price, stock, discount and copy bounds", () => {
 });
 test("approval prompts and before/after rows use validated input", () => {
   const input = { productId: snapshot.id, expected: snapshot, priceThb: 90 };
-  assert.match(ownerApprovalPrompt("owner-set-price", input), /จาก ฿100 เป็น ฿90/);
-  assert.deepEqual(approvalChanges("owner-set-price", input), [{ label: snapshot.nameTh, before: "฿100", after: "฿90" }]);
+  assert.ok(ownerApprovalPrompt("owner-set-price", input).includes(`จาก ${formatThb(10000)} เป็น ${formatThb(9000)}`));
+  assert.deepEqual(approvalChanges("owner-set-price", input), [{ label: snapshot.nameTh, before: formatThb(10000), after: formatThb(9000) }]);
   assert.deepEqual(approvalChanges("unknown", input), []);
 });
 test("sales day starts at midnight in Bangkok, rolling ranges cross months", () => {

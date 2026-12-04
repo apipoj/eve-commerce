@@ -48,6 +48,9 @@ function OwnerChatSession({ storageKey, liveTurnsEnabled }: { storageKey: string
   });
   const [draft, setDraft] = useState("");
   const [language, setLanguage] = useState<"th" | "en">("th");
+  const clientContext = language === "th"
+    ? "ภาษาที่เลือก: ไทย กรุณาตอบเป็นภาษาไทย / Selected language: Thai. Reply in Thai."
+    : "ภาษาที่เลือก: อังกฤษ กรุณาตอบเป็นภาษาอังกฤษ / Selected language: English. Reply in English.";
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState(false);
   const endRef = useRef<HTMLDivElement>(null);
@@ -64,13 +67,13 @@ function OwnerChatSession({ storageKey, liveTurnsEnabled }: { storageKey: string
   async function send(text: string) {
     if (!text.trim() || busy || !liveTurnsEnabled) return;
     setPending(true); setFailure(false);
-    try { await agent.send(text); setDraft(""); } catch { setFailure(true); }
+    try { await agent.send(text, { clientContext }); setDraft(""); } catch { setFailure(true); }
     finally { setPending(false); }
   }
   async function respond(interactionId: string, optionId: string) {
     if (agent.status === "resuming" || pending) return;
     setPending(true); setFailure(false);
-    try { await agent.respond([{ interactionId, optionId }]); } catch { setFailure(true); }
+    try { await agent.respond([{ interactionId, optionId }], { clientContext }); } catch { setFailure(true); }
     finally { setPending(false); }
   }
   async function submit(event: FormEvent) { event.preventDefault(); await send(draft); }

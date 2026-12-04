@@ -5,6 +5,8 @@ import { products } from "../db/schema/catalog.ts";
 import { orderItems, orders } from "../db/schema/commerce.ts";
 import { discounts, ownerAuditLog } from "../db/schema/admin.ts";
 import { operationSchemas, plainProductText, type OperationInputs, type OperationName, type ProductSnapshot } from "./store-input.ts";
+import { ownerRoleEnabled, type DemoConfig } from "./demo-owner-policy.ts";
+import { salePriceSatang } from "../catalog/pricing.ts";
 
 type Product = typeof products.$inferSelect;
 export function productSnapshot(p: Product): ProductSnapshot {
@@ -16,6 +18,8 @@ export function productSnapshot(p: Product): ProductSnapshot {
 export const STALE_MESSAGE = "ข้อมูลเปลี่ยนแล้ว กรุณาอ่านใหม่ / Stale, re-read before changing";
 export class StaleOwnerWrite extends Error { constructor() { super(STALE_MESSAGE); } }
 export class OwnerRequired extends Error { constructor() { super("สำหรับเจ้าของร้านเท่านั้น / Owner access required"); } }
+export class InvalidOwnerWrite extends Error {}
+export class OwnerTargetNotFound extends Error {}
 
 function assertSnapshot(row: Product, expected: ProductSnapshot) {
   const current = productSnapshot(row);
@@ -27,13 +31,13 @@ function productCas(row: Product) {
     eq(products.nameTh, row.nameTh), eq(products.nameEn, row.nameEn), eq(products.descriptionTh, row.descriptionTh), eq(products.descriptionEn, row.descriptionEn));
 }
 
-export function createStoreOps<T extends Record<string, unknown>>(db: NodePgDatabase<T>) {
+export function createStoreOps<T extends Record<string, unknown>>(db: NodePgDatabase<T>, config: DemoConfig = process.env) {
   async function perform<K extends OperationName>(actorId: string, name: K, rawInput: OperationInputs[K], options: { dryRun?: boolean; interactionId?: string; } = {}) {
     const input = operationSchemas[name].parse(rawInput);
     return db.transaction(async (tx) => {
       // Lock role while applying so a concurrent revocation cannot authorize half a write.
       const [actor] = await tx.select({ role: user.role }).from(user).where(eq(user.id, actorId)).for("share");
-      if (actor?.role !== "owner") throw new OwnerRequired();
+      if (actor?.role !== "owner" || !ownerRoleEnabled(actorId, config)) throw new OwnerRequired();
       let before: unknown;
       let after: unknown;
       let targetType = "product";
@@ -56,12 +60,12 @@ export function createStoreOps<T extends Record<string, unknown>>(db: NodePgData
         before = productSnapshot(row);
         if ("priceThb" in input) {
           const price = Math.round(input.priceThb * 100);
-          if (row.compareAtThbSatang !== null) throw new Error("กรุณาจบส่วนลดก่อนเปลี่ยนราคา / End the discount first");
-          if (Math.abs(price - row.priceThbSatang) > row.priceThbSatang * 0.9) throw new Error("เปลี่ยนราคาได้ไม่เกิน 90% ต่อครั้ง / Price change limit is 90%");
+          if (row.compareAtThbSatang !== null) throw new InvalidOwnerWrite("กรุณาจบส่วนลดก่อนเปลี่ยนราคา / End the discount first");
+          if (Math.abs(price - row.priceThbSatang) > row.priceThbSatang * 0.9) throw new InvalidOwnerWrite("เปลี่ยนราคาได้ไม่เกิน 90% ต่อครั้ง / Price change limit is 90%");
           after = productSnapshot(await change(row, { priceThbSatang: price }));
         } else if ("mode" in input) {
           const stock = input.mode === "set" ? input.quantity : row.stock + input.quantity;
-          if (stock < 0 || stock > 10_000) throw new Error("จำนวนสินค้าต้องอยู่ระหว่าง 0 ถึง 10000 / Stock out of bounds");
+          if (stock < 0 || stock > 10_000) throw new InvalidOwnerWrite("จำนวนสินค้าต้องอยู่ระหว่าง 0 ถึง 10000 / Stock out of bounds");
           after = productSnapshot(await change(row, { stock }));
         } else if ("field" in input) {
           const text = plainProductText(input.text, input.field.startsWith("name") ? 160 : 2000);
@@ -71,7 +75,7 @@ export function createStoreOps<T extends Record<string, unknown>>(db: NodePgData
         targetType = "order";
         targetId = input.orderId;
         const required = input.action === "fulfil" ? "paid" : "new";
-        if (input.expectedStatus !== required) throw new Error("เปลี่ยนสถานะนี้ไม่ได้ / Illegal order transition");
+        if (input.expectedStatus !== required) throw new InvalidOwnerWrite("เปลี่ยนสถานะนี้ไม่ได้ / Illegal order transition");
         const [row] = await tx.select().from(orders).where(eq(orders.id, input.orderId)).for("update");
         if (!row || row.status !== input.expectedStatus) throw new StaleOwnerWrite();
         before = { status: row.status };
@@ -90,9 +94,9 @@ export function createStoreOps<T extends Record<string, unknown>>(db: NodePgData
           for (const line of lines) {
             changedProductIds.push(line.productId);
             if (!options.dryRun) {
-              const returned = await tx.update(products).set({ stock: sql`${products.stock} + ${line.quantity}`, updatedAt: new Date() })
+              const returned = await tx.update(products).set({ stock: sql`least(10000, ${products.stock} + ${line.quantity})`, updatedAt: new Date() })
                 .where(eq(products.id, line.productId)).returning({ id: products.id });
-              if (!returned.length) throw new Error("ไม่พบสินค้าเพื่อคืนสต็อก / Product missing for stock return");
+              if (!returned.length) throw new OwnerTargetNotFound("ไม่พบสินค้าเพื่อคืนสต็อก / Product missing for stock return");
             }
           }
         }
@@ -128,10 +132,9 @@ export function createStoreOps<T extends Record<string, unknown>>(db: NodePgData
             if (row.compareAtThbSatang === null) throw new StaleOwnerWrite();
             updated.push(await change(row, { priceThbSatang: row.compareAtThbSatang, compareAtThbSatang: null }));
           } else {
-            if (row.compareAtThbSatang !== null) throw new Error("สินค้ามีส่วนลดอยู่แล้ว / Product already on sale");
-            // Sale prices round to whole baht so shelf prices stay readable (฿179, not ฿179.10).
-            const sale = Math.max(100, Math.round(row.priceThbSatang * (100 - input.percentOff) / 10000) * 100);
-            if (sale < 100) throw new Error("ราคาหลังลดต้องไม่น้อยกว่า 1 บาท / Minimum sale price is THB 1");
+            if (row.compareAtThbSatang !== null) throw new InvalidOwnerWrite("สินค้ามีส่วนลดอยู่แล้ว / Product already on sale");
+            const sale = salePriceSatang(row.priceThbSatang, input.percentOff);
+            if (sale >= row.priceThbSatang) throw new InvalidOwnerWrite("ราคาหลังลดต้องต่ำกว่าราคาเดิม / Sale price must be below the original");
             updated.push(await change(row, { priceThbSatang: sale, compareAtThbSatang: row.priceThbSatang }));
           }
         }

@@ -7,6 +7,7 @@ import {
 import { defineTool } from "eve/tools";
 import { z } from "zod";
 import { scopeFromPrincipal } from "@/agent/lib/principal-scope";
+import { isOwnerPrincipal } from "@/lib/admin/identity";
 import { readUserProfile, patchUserProfile } from "@/lib/shoppers/profile";
 import {
   userProfilePatchSchema,
@@ -17,6 +18,7 @@ import {
 function resolvePersonalInfoAccessScope({ session }: Pick<MemoryScopeContext, "session">) {
   const { current, initiator } = session.auth;
   const caller = current ?? initiator;
+  if (isOwnerPrincipal(caller)) return null;
   if (caller?.principalType !== "user" || typeof caller.attributes.workspaceId !== "string")
     return null;
   if (initiator && caller.principalId !== initiator.principalId) return null;

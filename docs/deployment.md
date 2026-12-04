@@ -56,6 +56,11 @@ Canonical, sitemap, robots, JSON-LD and `llms.txt` URLs use `BETTER_AUTH_URL`, a
 
 ## Owner admin migration 0003
 
+ใช้ 0003 กับฐานข้อมูลก่อนปล่อยโค้ดนี้ไปถึงฐานข้อมูลนั้น / **apply 0003 to the database BEFORE any deploy of this code reaches it**.
+This applies to preview, production and self-hosted deployments. Every product
+query now reads `compare_at_thb_satang` and `updated_at`, so deploying first breaks
+the storefront and catalog even when owner admin is disabled.
+
 DevOps applies this after review and deployment approval. The implementation
 agent must only migrate local Postgres. Do not run `pnpm db:generate` for 0003:
 the old snapshot does not describe all existing tables.
@@ -109,20 +114,28 @@ WHERE NOT EXISTS (
 
 Verify the four hash/timestamp pairs with the SELECT above. Alternatively,
 repair only the already-applied 0000 through 0002 entries (use the first three
-VALUES rows), then let the approved production migration step apply 0003 and
-record its ledger row. `pnpm db:migrate` uses `DATABASE_URL_UNPOOLED`; previews
+VALUES rows), then run the approved migration step to apply 0003 and record its
+ledger row before deploying this code. `pnpm db:migrate` uses `DATABASE_URL_UNPOOLED`; previews
 skip migrations during builds. Never point a preview at the production DB.
+
+ตรวจหลังใช้ migration / After applying 0003, smoke check the updated app against
+that database: **GET /api/catalog returns 200 with count 30**. Confirm both the
+HTTP status and JSON `count` before promoting or sharing the deployment.
 
 New server environment variables (leave unset to disable the demo entry point):
 
 - `DEMO_OWNER_ENABLED`: exactly `true` enables `/api/auth/demo-owner/sign-in`.
-- `DEMO_OWNER_ACCESS_CODE`: optional outside production; production requires at
-  least 12 characters or sign-in returns 404. Store it in the deployment secret
-  settings. The form only receives whether a code is required.
+- `DEMO_OWNER_ACCESS_CODE`: ต้องตั้งค่าใน preview และ production / required on
+  preview and production, including self-hosted `next start`, with at least 12
+  characters or sign-in returns 404. Only a local dev server (`NODE_ENV` is not
+  `production` and `VERCEL_ENV` is unset or `development`) may omit it. Store it
+  in the deployment secret settings. The form only receives whether a code is required.
 
 The plugin enforces a trusted same-origin POST, compares code digests with
 `timingSafeEqual`, limits attempts using Postgres, and creates Better Auth's own
 session cookie. Only the fixed `demo-owner` user can be promoted by this endpoint.
+Demo owner sessions expire after one hour. Disabling `DEMO_OWNER_ENABLED` revokes
+owner access for existing demo sessions on pages, APIs and store tools.
 No owner is seeded automatically. `/admin` is dynamic, noindex and disallowed in
 robots. Reach it directly or from `/admin/sign-in`; there is no public shop link.
 

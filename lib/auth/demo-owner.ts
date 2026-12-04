@@ -41,9 +41,11 @@ export function demoOwnerPlugin() {
           id: "demo-owner", email: "demo-owner@users.invalid", name: "เจ้าของร้านทดลอง", role: "owner", emailVerified: false,
         }).onConflictDoUpdate({ target: user.id, set: { role: "owner", updatedAt: new Date() } }).returning();
         if (!owner) throw new APIError("INTERNAL_SERVER_ERROR");
-        const session = await ctx.context.internalAdapter.createSession(owner.id);
+        const session = await ctx.context.internalAdapter.createSession(owner.id, true, {
+          expiresAt: new Date(Date.now() + 60 * 60 * 1000),
+        }, true);
         if (!session) throw new APIError("INTERNAL_SERVER_ERROR");
-        await setSessionCookie(ctx, { session, user: owner });
+        await setSessionCookie(ctx, { session, user: owner }, true, { maxAge: 60 * 60 });
         return ctx.json({ ok: true });
       }),
     },
