@@ -30,6 +30,8 @@ export function proxy(request: NextRequest) {
     isPrefetchOrRsc:
       request.headers.has("next-router-prefetch") ||
       request.headers.has("rsc") ||
+      request.headers.has("next-router-segment-prefetch") ||
+      request.nextUrl.searchParams.has("_rsc") ||
       request.headers.get("purpose") === "prefetch" ||
       request.headers.get("sec-purpose")?.includes("prefetch") === true,
   });

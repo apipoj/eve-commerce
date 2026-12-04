@@ -1,5 +1,7 @@
+import "./test-runtime.ts";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { runInNewContext } from "node:vm";
 import { test } from "node:test";
 import { NextRequest, NextResponse } from "next/server.js";
@@ -73,4 +75,58 @@ test("the matcher covers /en and /admin but not the catalog API or llms.txt", ()
   const matcher = exports.config!.matcher;
   for (const path of ["/en", "/en/:path*", "/admin", "/admin/:path*", "/shop", "/pay/:path*"]) assert.ok(matcher.includes(path), path);
   assert.ok(!matcher.some((path) => path.includes("api") || path.includes("llms")));
+});
+
+// Review of PR #2: Next strips RSC and prefetch signals before the proxy runs, so the bare
+// handler passing is not enough. These tests go through Next's own proxy adapter.
+const require_ = createRequire(import.meta.url);
+const { adapter } = require_("next/dist/server/web/adapter.js") as {
+  adapter: (params: Record<string, unknown>) => Promise<{ response: Response }>;
+};
+const nextConfigSource = readFileSync(new URL("../../next.config.ts", import.meta.url), "utf8");
+
+async function viaAdapter(path: string, headers: Record<string, string>, skipProxyUrlNormalize: boolean) {
+  const previous = process.env.__NEXT_NO_MIDDLEWARE_URL_NORMALIZE;
+  if (skipProxyUrlNormalize) process.env.__NEXT_NO_MIDDLEWARE_URL_NORMALIZE = "true";
+  else delete process.env.__NEXT_NO_MIDDLEWARE_URL_NORMALIZE;
+  try {
+    const { response } = await adapter({
+      handler: proxy,
+      page: "/proxy",
+      request: { url: `http://localhost:3000${path}`, method: "GET", headers, nextConfig: {}, page: { name: "/proxy" } },
+    });
+    return response;
+  } finally {
+    if (previous === undefined) delete process.env.__NEXT_NO_MIDDLEWARE_URL_NORMALIZE;
+    else process.env.__NEXT_NO_MIDDLEWARE_URL_NORMALIZE = previous;
+  }
+}
+
+test("next.config turns on skipProxyUrlNormalize so the proxy can see RSC and prefetch signals", () => {
+  assert.match(nextConfigSource, /skipProxyUrlNormalize:\s*true/);
+});
+
+test("through Next's adapter, RSC fetches and prefetches of a Thai storefront URL are not redirected", async () => {
+  const cases: Array<[string, Record<string, string>]> = [
+    ["/shop?_rsc=test", english],
+    ["/shop", { ...english, rsc: "1" }],
+    ["/shop", { ...english, "next-router-prefetch": "1" }],
+    ["/shop/cotton-bath-towel", { ...english, "next-router-segment-prefetch": "/_tree" }],
+  ];
+  for (const [path, headers] of cases) {
+    const response = await viaAdapter(path, headers, true);
+    assert.notEqual(response.status, 307, `${path} ${JSON.stringify(headers)}`);
+    assert.equal(response.headers.get("location"), null, path);
+  }
+});
+
+test("through Next's adapter, a plain page load by an English browser is still redirected", async () => {
+  const response = await viaAdapter("/shop?category=kitchen", english, true);
+  assert.equal(response.status, 307);
+  assert.equal(new URL(response.headers.get("location")!).pathname, "/en/shop");
+});
+
+test("without skipProxyUrlNormalize Next hides the signals and the redirect would fire", async () => {
+  const response = await viaAdapter("/shop?_rsc=test", english, false);
+  assert.equal(response.status, 307, "this is why next.config must set skipProxyUrlNormalize");
 });
