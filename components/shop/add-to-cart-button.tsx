@@ -74,6 +74,7 @@ export function AddToCartButton({
             setPending(false);
             if (result.ok) {
               setStatus({ ok: true, text: `ใส่ตะกร้าแล้ว (${quantity} ชิ้น)` });
+              window.dispatchEvent(new CustomEvent("eve-commerce:cart", { detail: { count: result.count } }));
               router.refresh();
             } else {
               setStatus({ ok: false, text: result.message });

@@ -1,19 +1,21 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { MessageSquare, Search, ShoppingCart } from "lucide-react";
+import { MessageSquare, Search } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { MobileSearch } from "@/components/shop/mobile-search";
+import { CartBadge } from "@/components/shop/cart-badge";
 import { getOrSetGuestId } from "@/lib/auth/guest";
 import { categoryList } from "@/lib/catalog/category-copy";
 import { appCheckout } from "@/lib/commerce/app-checkout";
+import { cartUnitCount } from "@/lib/commerce/cart-count";
 import { cn } from "@/lib/class-names";
 
 async function cartCountForGuest() {
   try {
     const shopperId = await getOrSetGuestId();
     const cart = await appCheckout().getCart(shopperId);
-    return cart.items.reduce((sum, item) => sum + item.quantity, 0);
+    return cartUnitCount(cart.items);
   } catch {
     return 0;
   }
@@ -78,19 +80,7 @@ export async function ShopShell({
           <nav aria-label="เมนูหลัก" className="flex shrink-0 items-center gap-1 sm:gap-2">
             <MobileSearch />
 
-            <Link
-              aria-label={cartCount > 0 ? `ตะกร้า มี ${cartCount} ชิ้น` : "ตะกร้า"}
-              className="relative inline-flex min-h-11 min-w-11 items-center justify-center gap-1 border border-ink/40 bg-chalk px-1.5 text-sm font-medium text-ink transition-colors hover:border-ink hover:bg-ink hover:text-paper sm:gap-2 sm:px-3"
-              href="/cart"
-            >
-              <ShoppingCart aria-hidden className="size-4 shrink-0" />
-              <span className="hidden sm:inline">ตะกร้า</span>
-              {cartCount > 0 ? (
-                <span className="inline-flex min-w-5 items-center justify-center bg-hivis px-1 py-0.5 font-mono text-xs leading-none font-bold text-ink tabular-nums sm:px-1.5">
-                  {cartCount}
-                </span>
-              ) : null}
-            </Link>
+            <CartBadge initialCount={cartCount} />
 
             <Link
               className={cn(

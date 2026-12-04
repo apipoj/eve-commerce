@@ -1,5 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { readFileSync } from "node:fs";
+import { runInNewContext } from "node:vm";
+import type { NextConfig } from "next";
+import ts from "typescript";
 import { catalogSeedProducts } from "../catalog/seed-data.ts";
 import {
   CRAWLABLE_PATHS,
@@ -41,8 +45,45 @@ test("robots allows only public paths when indexing is on, never admin paths", (
     assert.ok(CRAWLABLE_PATHS.includes(path as never), `${path} must stay crawlable so its noindex tag is read`);
   }
   const text = JSON.stringify(robots);
-  for (const hidden of ["sign-in", "settings", "deployment", "context", "/api/auth"]) {
+  for (const hidden of ["/admin", "sign-in", "settings", "deployment", "context", "/api/auth"]) {
     assert.ok(!text.includes(hidden), `robots must not mention ${hidden}`);
+  }
+});
+
+function loadModule(path: string, deps: Record<string, unknown>) {
+  const exports: { default?: unknown } = {};
+  const source = ts.transpileModule(readFileSync(new URL(path, import.meta.url), "utf8"), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  }).outputText;
+  runInNewContext(source, { exports, require(name: string) {
+    assert.ok(Object.hasOwn(deps, name), name);
+    return deps[name];
+  } });
+  return exports.default;
+}
+
+test("robots route never advertises admin with indexing on or off", () => {
+  for (const indexable of [false, true]) {
+    const robots = loadModule("../../app/robots.ts", {
+      "@/lib/environment/indexing": { siteIndexable: () => indexable },
+      "@/lib/environment/origin": { applicationOrigin: () => origin },
+      "@/lib/storefront/seo": { robotsConfig },
+    }) as () => ReturnType<typeof robotsConfig>;
+    const config = robots();
+    assert.deepEqual(config, robotsConfig({ indexable, origin }));
+    assert.ok(!JSON.stringify(config).includes("/admin"));
+  }
+});
+
+test("admin root and nested routes receive the noindex response header", async () => {
+  const config = loadModule("../../next.config.ts", {
+    "eve/next": { withEve: (value: NextConfig) => value },
+  }) as NextConfig;
+  const rules = await config.headers!();
+  for (const source of ["/admin", "/admin/:path*"]) {
+    assert.ok(rules.some((rule) => rule.source === source && rule.headers.some(
+      (header) => header.key.toLowerCase() === "x-robots-tag" && header.value === "noindex, nofollow",
+    )), `${source} must send noindex, nofollow`);
   }
 });
 

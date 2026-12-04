@@ -75,7 +75,10 @@ export function ChatProductCard({ product }: { product: ChatProduct }) {
             const result = await addProductToCart(product.id, 1);
             setPending(false);
             setStatus(result.ok ? { ok: true, text: "ใส่ตะกร้าแล้ว" } : { ok: false, text: cartErrorCopy(result.code) });
-            if (result.ok) router.refresh();
+            if (result.ok) {
+              window.dispatchEvent(new CustomEvent("eve-commerce:cart", { detail: { count: result.count } }));
+              router.refresh();
+            }
           }}
           size="store"
           type="button"
