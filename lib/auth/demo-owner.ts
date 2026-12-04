@@ -19,7 +19,7 @@ export function demoOwnerPlugin() {
       }, async (ctx) => {
         if (!demoOwnerConfig(env).enabled) throw new APIError("NOT_FOUND");
         const origin = ctx.headers?.get("origin") ?? null;
-        if (!ctx.request || !origin || !ctx.context.isTrustedOrigin(origin) || origin !== new URL(ctx.request.url).origin) {
+        if (!ctx.request || !origin || !ctx.context.isTrustedOrigin(origin)) {
           throw new APIError("FORBIDDEN", { message: "ต้นทางไม่ถูกต้อง / Invalid origin" });
         }
         // The platform proxy supplies this address; store only a keyed digest.

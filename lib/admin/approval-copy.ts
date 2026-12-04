@@ -20,10 +20,10 @@ export function approvalChanges(name: string, raw: unknown): ApprovalChange[] {
   if ("field" in input) return [{ label: `${input.expected.nameTh}: ${fieldLabels[input.field]}`, before: input.expected[input.field], after: input.text }];
   if ("action" in input) return [{ label: "สถานะออเดอร์", before: input.expectedStatus === "paid" ? "ชำระแล้ว" : "รอชำระ", after: input.action === "fulfil" ? "จัดส่งแล้ว (ทดลอง)" : "ยกเลิกและคืนสต็อก" }];
   const priceRow = (p: ProductSnapshot, after: number) => ({ label: p.nameTh, before: `฿${p.priceThb}`, after: `฿${after}` });
-  if ("percentOff" in input) return input.expectedProducts.map((p) => priceRow(p, Math.round(p.priceThb * (100 - input.percentOff)) / 100));
+  if ("percentOff" in input) return input.expectedProducts.map((p) => priceRow(p, Math.max(1, Math.round(p.priceThb * (100 - input.percentOff) / 100))));
   return input.expectedProducts.map((p) => priceRow(p, p.compareAtPriceThb ?? p.priceThb));
 }
 export function ownerApprovalPrompt<K extends OperationName>(name: K, input: OperationInputs[K]) {
   const rows = approvalChanges(name, input);
-  return `ยืนยัน${ownerToolLabels[name].split(" / ")[0]}: ${rows.map((r) => `${r.label} จาก ${r.before} เป็น ${r.after}`).join("; ")} หรือไม่? / Approve this demo store change?`;
+  return `${ownerToolLabels[name].split(" / ")[0]}: ${rows.map((r) => `${r.label} จาก ${r.before} เป็น ${r.after}`).join(", ")} (Approve this demo store change)`;
 }

@@ -11,7 +11,9 @@ export function demoOwnerConfig(config: DemoConfig) {
 export function demoOwnerSignInStatus(config: DemoConfig, input: { code?: string; origin: string | null; requestUrl: string; trusted: boolean; }) {
   const { enabled, codeRequired } = demoOwnerConfig(config);
   if (!enabled) return 404;
-  if (!input.origin || !input.trusted || input.origin !== new URL(input.requestUrl).origin) return 403;
+  // better-auth trusted origins (baseURL plus Vercel hosts) decide; request.url
+  // can carry a different host name than the browser used (for example in next dev).
+  if (!input.origin || !input.trusted) return 403;
   if (codeRequired) {
     const digest = (value: string) => createHash("sha256").update(value).digest();
     if (!timingSafeEqual(digest(input.code ?? ""), digest(config.DEMO_OWNER_ACCESS_CODE ?? ""))) return 401;

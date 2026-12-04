@@ -129,7 +129,8 @@ export function createStoreOps<T extends Record<string, unknown>>(db: NodePgData
             updated.push(await change(row, { priceThbSatang: row.compareAtThbSatang, compareAtThbSatang: null }));
           } else {
             if (row.compareAtThbSatang !== null) throw new Error("สินค้ามีส่วนลดอยู่แล้ว / Product already on sale");
-            const sale = Math.round(row.priceThbSatang * (100 - input.percentOff) / 100);
+            // Sale prices round to whole baht so shelf prices stay readable (฿179, not ฿179.10).
+            const sale = Math.max(100, Math.round(row.priceThbSatang * (100 - input.percentOff) / 10000) * 100);
             if (sale < 100) throw new Error("ราคาหลังลดต้องไม่น้อยกว่า 1 บาท / Minimum sale price is THB 1");
             updated.push(await change(row, { priceThbSatang: sale, compareAtThbSatang: row.priceThbSatang }));
           }

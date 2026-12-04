@@ -51,7 +51,7 @@ test("demo sign-in is disabled by default and production requires a long code", 
   const config = { DEMO_OWNER_ENABLED: "true", VERCEL_ENV: "production", DEMO_OWNER_ACCESS_CODE: "test-only-access-code" };
   assert.equal(demoOwnerSignInStatus(config, { ...request, code: "wrong" }), 401);
   assert.equal(demoOwnerSignInStatus(config, { ...request, code: config.DEMO_OWNER_ACCESS_CODE }), 200);
-  assert.equal(demoOwnerSignInStatus(config, { ...request, origin: "https://elsewhere.example", code: config.DEMO_OWNER_ACCESS_CODE }), 403);
+  assert.equal(demoOwnerSignInStatus(config, { ...request, origin: "https://elsewhere.example", trusted: false, code: config.DEMO_OWNER_ACCESS_CODE }), 403);
   assert.equal(demoOwnerSignInStatus(config, { ...request, origin: null }), 403);
   assert.equal(demoOwnerSignInStatus(config, { ...request, trusted: false }), 403);
   assert.deepEqual(demoOwnerConfig({ DEMO_OWNER_ENABLED: "true" }), { enabled: true, codeRequired: false });
