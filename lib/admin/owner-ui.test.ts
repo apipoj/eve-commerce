@@ -7,7 +7,7 @@ import * as jsxRuntime from "react/jsx-runtime";
 import { Children, isValidElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { z } from "zod";
-import { auditTargetLabel } from "./audit-copy.ts";
+import { auditChangeSummary, auditTargetLabel } from "./audit-copy.ts";
 import { ownerToolLabels } from "./approval-copy.ts";
 import { formatThb } from "../catalog/money.ts";
 import { formatShopDateTimeTh } from "../commerce/shop-time.ts";
@@ -34,8 +34,13 @@ test("audit targets name products, discount products and order references, inclu
 
 test("recent actions display their target and reserve success colour for applied writes", async () => {
   const exports: { default?: () => Promise<ReactNode>; } = {};
+  const snapshot = (nameTh: string, stock: number, priceThb = 199) => ({
+    id: "item", nameTh, nameEn: nameTh, descriptionTh: "รายละเอียด", descriptionEn: "Description", priceThb, compareAtPriceThb: null, stock,
+  });
   const recentActions = ["applied", "declined", "failed", "unknown"].map((status, i) => ({
-    id: String(i), tool: "owner-set-stock", targetType: "product", targetId: `product-${i}`, before: { nameTh: `สินค้าทดลอง ${i}` }, input: {}, status, createdAt: new Date("2026-12-04T10:00:00Z"),
+    id: String(i), tool: "owner-set-stock", targetType: "product", targetId: `product-${i}`,
+    before: snapshot(`สินค้าทดลอง ${i}`, 4), after: snapshot(`สินค้าทดลอง ${i}`, 10),
+    input: {}, status, createdAt: new Date("2026-12-04T10:00:00Z"),
   }));
   run(source("../../app/admin/(owner)/page.tsx"), exports, {
     "react/jsx-runtime": jsxRuntime,
@@ -46,13 +51,14 @@ test("recent actions display their target and reserve success colour for applied
     "@/lib/db": { db: {} }, "@/lib/catalog/money": { formatThb },
     "@/lib/commerce/shop-time": { formatShopDateTimeTh },
     "@/lib/environment/gateway": { liveGatewayConfigured: () => false },
-    "@/lib/admin/approval-copy": { ownerToolLabels }, "@/lib/admin/audit-copy": { auditTargetLabel },
+    "@/lib/admin/approval-copy": { ownerToolLabels }, "@/lib/admin/audit-copy": { auditChangeSummary, auditTargetLabel },
   });
   const html = renderToStaticMarkup(await exports.default!());
   const rows = html.split("<li ").slice(1);
   assert.equal(rows.length, 4);
   rows.forEach((row, i) => {
     assert.ok(row.includes(`สินค้าทดลอง ${i}`));
+    assert.ok(row.includes("จาก 4 ชิ้น เป็น 10 ชิ้น"));
     assert.equal(row.includes("text-success"), i === 0);
     assert.ok(row.includes(i === 0 ? "บันทึกแล้ว" : "ไม่ได้บันทึก"));
   });
@@ -105,4 +111,17 @@ test("TH/EN toggle sends language context with messages and approvals without ch
     assert.ok(calls.at(-1)!.options.clientContext.includes(context));
     assert.ok(approvals.at(-1)!.options.clientContext.includes(context));
   }
+});
+
+test("auditChangeSummary shows price, stock and order status changes", () => {
+  const product = {
+    id: "cotton-bath-towel", nameTh: "ผ้าขนหนูอาบน้ำฝ้าย", nameEn: "Cotton bath towel",
+    descriptionTh: "ผืน", descriptionEn: "Towel", priceThb: 199, compareAtPriceThb: null, stock: 42,
+  };
+  assert.equal(
+    auditChangeSummary({ before: product, after: { ...product, priceThb: 179, compareAtPriceThb: 199 } }),
+    `${product.nameTh} จาก ${formatThb(19900)} เป็น ${formatThb(17900)}`,
+  );
+  assert.equal(auditChangeSummary({ before: { status: "paid" }, after: { status: "fulfilled" } }), "จาก ชำระแล้ว เป็น จัดส่งแล้ว (ทดลอง)");
+  assert.equal(auditChangeSummary({ before: {}, after: {} }), null);
 });

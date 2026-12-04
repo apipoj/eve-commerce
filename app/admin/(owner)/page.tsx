@@ -8,7 +8,7 @@ import { formatShopDateTimeTh } from "@/lib/commerce/shop-time";
 import { liveGatewayConfigured } from "@/lib/environment/gateway";
 import { ownerToolLabels } from "@/lib/admin/approval-copy";
 import type { OperationName } from "@/lib/admin/store-input";
-import { auditTargetLabel } from "@/lib/admin/audit-copy";
+import { auditChangeSummary, auditTargetLabel } from "@/lib/admin/audit-copy";
 export const dynamic = "force-dynamic";
 export default async function AdminPage() {
   const owner = await requirePageOwner();
@@ -54,6 +54,7 @@ export default async function AdminPage() {
         <p>{ownerToolLabels[a.tool as OperationName]?.split(" / ")[0] ?? "แก้ข้อมูลร้าน"}<span className={a.status === "applied" ? "ml-2 font-medium text-success" : "ml-2 font-medium text-graphite"}>{a.status === "applied" ? "บันทึกแล้ว" : "ไม่ได้บันทึก"}</span>
         </p>
         <p className="mt-1 break-words">{auditTargetLabel(a)}</p>
+        {auditChangeSummary(a) ? <p className="mt-1 break-words">{auditChangeSummary(a)}</p> : null}
         <p className="mt-1 text-graphite">{formatShopDateTimeTh(a.createdAt)}</p>
       </li>)}</ul> : <p className="mt-3 text-sm text-soot">ยังไม่มีการแก้ไข ลองถามผู้ช่วยเรื่องสต็อกหรือราคา</p>}</section>
   </AdminWorkspace>;

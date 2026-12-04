@@ -159,6 +159,7 @@ test("write schemas enforce price, stock, discount and copy bounds", () => {
 test("approval prompts and before/after rows use validated input", () => {
   const input = { productId: snapshot.id, expected: snapshot, priceThb: 90 };
   assert.ok(ownerApprovalPrompt("owner-set-price", input).includes(`จาก ${formatThb(10000)} เป็น ${formatThb(9000)}`));
+  assert.doesNotMatch(ownerApprovalPrompt("owner-set-price", input), /Approve this demo store change/);
   assert.deepEqual(approvalChanges("owner-set-price", input), [{ label: snapshot.nameTh, before: formatThb(10000), after: formatThb(9000) }]);
   assert.deepEqual(approvalChanges("unknown", input), []);
 });

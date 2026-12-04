@@ -55,7 +55,7 @@ export function createDashboard<T extends Record<string, unknown>>(db: NodePgDat
         .innerJoin(orders, eq(orderItems.orderId, orders.id))
         .where(and(inArray(orders.status, ["paid", "fulfilled"]), gte(orders.paidAt, salesWindow("30d", now)), lte(orders.paidAt, now)))
         .groupBy(orderItems.productId).orderBy(desc(sum(orderItems.quantity))).limit(5),
-      db.select({ id: ownerAuditLog.id, tool: ownerAuditLog.tool, targetType: ownerAuditLog.targetType, targetId: ownerAuditLog.targetId, before: ownerAuditLog.before, input: ownerAuditLog.input, status: ownerAuditLog.status, createdAt: ownerAuditLog.createdAt })
+      db.select({ id: ownerAuditLog.id, tool: ownerAuditLog.tool, targetType: ownerAuditLog.targetType, targetId: ownerAuditLog.targetId, before: ownerAuditLog.before, after: ownerAuditLog.after, input: ownerAuditLog.input, status: ownerAuditLog.status, createdAt: ownerAuditLog.createdAt })
         .from(ownerAuditLog).orderBy(desc(ownerAuditLog.createdAt)).limit(10),
     ]);
     return { sales, lowStock: low, topProducts, recentActions };

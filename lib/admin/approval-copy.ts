@@ -27,5 +27,5 @@ export function approvalChanges(name: string, raw: unknown): ApprovalChange[] {
 }
 export function ownerApprovalPrompt<K extends OperationName>(name: K, input: OperationInputs[K]) {
   const rows = approvalChanges(name, input);
-  return `${ownerToolLabels[name].split(" / ")[0]}: ${rows.map((r) => `${r.label} จาก ${r.before} เป็น ${r.after}`).join(", ")} (Approve this demo store change)`;
+  return `${ownerToolLabels[name].split(" / ")[0]}: ${rows.map((r) => `${r.label} จาก ${r.before} เป็น ${r.after}`).join(", ")}`;
 }
