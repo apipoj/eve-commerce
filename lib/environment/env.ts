@@ -72,6 +72,9 @@ export const env = createEnv({
       .refine((value) => isE164PhoneNumber(value), "LINQ_PHONE_NUMBER must use E.164 format")
       .optional(),
 
+    // Search indexing for the public storefront. Off unless set to "1" or "true".
+    INDEXABLE: z.enum(["0", "1", "false", "true"]).optional(),
+
     // Runtime
     NODE_ENV: z.enum(["development", "production", "test"]).default("production"),
     VERCEL_BRANCH_URL: requiredValue.optional(),

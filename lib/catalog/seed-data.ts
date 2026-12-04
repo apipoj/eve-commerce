@@ -1,17 +1,8 @@
 import { bahtToSatang } from "./money.ts";
 
-export const catalogCategories = [
-  "home",
-  "kitchen",
-  "stationery",
-  "personal-care",
-  "cleaning",
-  "grocery",
-  "outdoor",
-  "baby",
-] as const;
+import { catalogCategories, type CatalogCategory } from "./categories.ts";
 
-export type CatalogCategory = (typeof catalogCategories)[number];
+export { catalogCategories, type CatalogCategory };
 
 export type CatalogSeedProduct = {
   id: string;

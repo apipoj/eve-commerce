@@ -1,4 +1,4 @@
-import { catalogCategories, type CatalogCategory } from "./seed-data.ts";
+import { catalogCategories, type CatalogCategory } from "./categories.ts";
 
 export type CategoryCopy = {
   code: string;
