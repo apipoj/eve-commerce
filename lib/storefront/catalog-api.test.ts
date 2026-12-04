@@ -66,12 +66,14 @@ test("payload is marked demo, capped at 30 and lists only the documented fields"
 test("payload links product pages and only real photos", () => {
   const towel = catalogSeedProducts.find((product) => product.id === "cotton-bath-towel")!;
   const pillow = catalogSeedProducts.find((product) => product.id === "foam-pillow")!;
-  const products = catalogPayload([towel, pillow], origin, {}).products;
+  const products = catalogPayload([towel, pillow, { ...towel, id: "no-such-product" }], origin, {}).products;
   const withPhoto = products[0]!;
-  const withoutPhoto = products[1]!;
+  const alsoWithPhoto = products[1]!;
+  const withoutPhoto = products[2]!;
   assert.equal(withPhoto.url, `${origin}/shop/cotton-bath-towel`);
   assert.equal(withPhoto.image, `${origin}/images/products/cotton-bath-towel.webp`);
   assert.equal(withPhoto.priceSatang, 19900);
+  assert.equal(alsoWithPhoto.image, `${origin}/images/products/foam-pillow.webp`);
   assert.equal(withoutPhoto.image, null);
 });
 
