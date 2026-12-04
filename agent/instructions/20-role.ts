@@ -1,3 +1,4 @@
+import { isOwnerPrincipal } from "@/lib/admin/identity";
 import { defineDynamic, defineInstructions } from "eve/instructions";
 import { scopeFromPrincipal } from "@/agent/lib/principal-scope";
 import { getAgentName } from "@/lib/shoppers/agent-name";
@@ -7,6 +8,7 @@ import { instructionsVariant, roleForVariant } from "./lib/variant";
 
 export default defineDynamic(async (context) => {
   const caller = context.session.auth.current ?? context.session.auth.initiator;
+  if (isOwnerPrincipal(caller)) return null;
   const name =
     caller?.principalType === "user"
       ? await getAgentName(scopeFromPrincipal(caller))

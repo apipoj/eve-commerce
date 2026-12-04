@@ -1,3 +1,4 @@
+import { isOwnerPrincipal } from "@/lib/admin/identity";
 import { defineDynamic, defineTool } from "eve/tools";
 import { z } from "zod";
 import { shopperIdFromContext } from "@/agent/lib/shopper";
@@ -68,9 +69,12 @@ const cart_clear = defineTool({
   },
 });
 
-export default defineDynamic(() => ({
-  "cart-get": cart_get,
-  "cart-add": cart_add,
-  "cart-set": cart_set,
-  "cart-clear": cart_clear,
-}));
+export default defineDynamic((ctx) => {
+  if (isOwnerPrincipal(ctx.session.auth.current ?? ctx.session.auth.initiator)) return null;
+  return {
+    "cart-get": cart_get,
+    "cart-add": cart_add,
+    "cart-set": cart_set,
+    "cart-clear": cart_clear,
+  };
+});
