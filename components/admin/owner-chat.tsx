@@ -12,6 +12,7 @@ import { ChatMarkdown } from "@/components/shop/chat-markdown";
 import { OwnerApprovalCard } from "./approval-card";
 import { OWNER_CHAT_STORAGE_PREFIX } from "./sign-out";
 import { cn } from "@/lib/class-names";
+import { ownerLanguageClientContext } from "@/lib/chat/language-context";
 
 const prompts = [
   { th: "สินค้าตัวไหนใกล้หมด", en: "Which products are low in stock?" },
@@ -28,17 +29,19 @@ function readSaved(key: string): ClientSessionState | undefined {
     return parsed?.success ? { ...parsed.data, streamIndex: 0 } : undefined;
   } catch { return undefined; }
 }
-export function OwnerChat({ userId, liveTurnsEnabled }: { userId: string; liveTurnsEnabled: boolean; }) {
+export function OwnerChat({ userId, liveTurnsEnabled, locale }: { userId: string; liveTurnsEnabled: boolean; locale: "th" | "en"; }) {
   const [ready, setReady] = useState(false);
   useEffect(() => setReady(true), []);
   if (!ready) return <div className="space-y-4 border border-ink/25 bg-chalk p-4" role="status">
-    <p className="text-sm">กำลังเปิดผู้ช่วยร้าน...</p>
+    <p className="text-sm">{locale === "en" ? "Opening the store assistant..." : "กำลังเปิดผู้ช่วยร้าน..."}</p>
     <Skeleton className="h-16 rounded-none" />
     <Skeleton className="h-32 rounded-none" />
   </div>;
-  return <OwnerChatSession liveTurnsEnabled={liveTurnsEnabled} storageKey={`${OWNER_CHAT_STORAGE_PREFIX}${userId}`} />;
+  return <OwnerChatSession liveTurnsEnabled={liveTurnsEnabled} locale={locale} storageKey={`${OWNER_CHAT_STORAGE_PREFIX}${userId}`} />;
 }
-function OwnerChatSession({ storageKey, liveTurnsEnabled }: { storageKey: string; liveTurnsEnabled: boolean; }) {
+function OwnerChatSession({ storageKey, liveTurnsEnabled, locale }: { storageKey: string; liveTurnsEnabled: boolean; locale: "th" | "en"; }) {
+  const language = locale;
+  const en = language === "en";
   const router = useRouter();
   const [saved] = useState(() => readSaved(storageKey));
   const agent = useEveAgent({
@@ -47,10 +50,8 @@ function OwnerChatSession({ storageKey, liveTurnsEnabled }: { storageKey: string
     onFinish: () => router.refresh(),
   });
   const [draft, setDraft] = useState("");
-  const [language, setLanguage] = useState<"th" | "en">("th");
-  const clientContext = language === "th"
-    ? "ภาษาที่เลือก: ไทย กรุณาตอบเป็นภาษาไทย / Selected language: Thai. Reply in Thai."
-    : "ภาษาที่เลือก: อังกฤษ กรุณาตอบเป็นภาษาอังกฤษ / Selected language: English. Reply in English.";
+  // The admin page language rides on every send and approval, so the reply language never depends on what was typed.
+  const clientContext = ownerLanguageClientContext(language);
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState(false);
   const endRef = useRef<HTMLDivElement>(null);
@@ -77,15 +78,15 @@ function OwnerChatSession({ storageKey, liveTurnsEnabled }: { storageKey: string
     finally { setPending(false); }
   }
   async function submit(event: FormEvent) { event.preventDefault(); await send(draft); }
-  return <section aria-label="ผู้ช่วยร้าน" className="desk-grid flex h-[calc(100dvh-12rem)] min-h-96 flex-col border border-ink/25 bg-chalk lg:sticky lg:top-4 lg:h-[calc(100dvh-7rem)]">
+  return <section aria-label={en ? "Store assistant" : "ผู้ช่วยร้าน"} className="desk-grid flex h-[calc(100dvh-12rem)] min-h-96 flex-col border border-ink/25 bg-chalk lg:sticky lg:top-4 lg:h-[calc(100dvh-7rem)]">
     <header className="flex flex-wrap items-center justify-between gap-2 border-b border-ink/20 bg-paper p-3">
-      <h2 className="font-display text-xl font-bold">ผู้ช่วยร้าน</h2>
-      <div className="flex gap-1">{(["th", "en"] as const).map((lang) => <Button aria-pressed={language === lang} className="px-3" key={lang} onClick={() => setLanguage(lang)} size="store" type="button" variant={language === lang ? "store" : "store-outline"}>{lang.toUpperCase()}</Button>)}<Button className="px-3" disabled={busy} onClick={() => { agent.newSession(); setFailure(false); }} size="store" type="button" variant="store-outline">เริ่มใหม่</Button>
+      <h2 className="font-display text-xl font-bold">{en ? "Store assistant" : "ผู้ช่วยร้าน"}</h2>
+      <div className="flex gap-1"><Button className="px-3" disabled={busy} onClick={() => { agent.newSession(); setFailure(false); }} size="store" type="button" variant="store-outline">{en ? "Start over" : "เริ่มใหม่"}</Button>
       </div>
     </header>
-    <div aria-label="ประวัติผู้ช่วยร้าน" aria-relevant="additions text" className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-3" role="log">
+    <div aria-label={en ? "Store assistant history" : "ประวัติผู้ช่วยร้าน"} aria-relevant="additions text" className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-3" role="log">
       {!agent.messages.length ? <div>
-        <p className="text-base text-soot">ถามเรื่องร้าน หรือขอแก้ข้อมูล ผู้ช่วยจะให้ตรวจและอนุมัติก่อนบันทึกทุกครั้ง</p>
+        <p className="text-base text-soot">{en ? "Ask about the store or request a change. You review and approve every change before it is saved." : "ถามเรื่องร้าน หรือขอแก้ข้อมูล ผู้ช่วยจะให้ตรวจและอนุมัติก่อนบันทึกทุกครั้ง"}</p>
         <ul className="mt-4 grid gap-2">{prompts.map((p) => <li key={p.en}>
           <Button className="w-full" disabled={busy || !liveTurnsEnabled} lang={language} onClick={() => void send(p[language])} size="prompt" type="button" variant="store-prompt">{p[language]}</Button>
         </li>)}</ul>
@@ -94,29 +95,29 @@ function OwnerChatSession({ storageKey, liveTurnsEnabled }: { storageKey: string
         const text = message.parts.flatMap((p) => p.type === "text" ? [p.text] : []).join("\n").trim();
         if (!text) return null;
         return <div className={cn("min-w-0", message.role === "user" ? "ml-6 bg-blueprint p-3 text-paper" : "mr-4 border border-ink/20 border-t-2 border-t-ink bg-paper p-3")} key={message.id}>
-          <p className="mb-1 text-sm font-semibold">{message.role === "user" ? "คุณ" : "ผู้ช่วยร้าน"}</p>
-          <ChatMarkdown text={text} />
+          <p className="mb-1 text-sm font-semibold">{message.role === "user" ? (en ? "You" : "คุณ") : (en ? "Store assistant" : "ผู้ช่วยร้าน")}</p>
+          <ChatMarkdown locale={locale} text={text} />
         </div>;
       })}
-      {approvals.map((interaction) => <OwnerApprovalCard disabled={agent.status === "resuming" || pending || interaction.answer !== undefined} interaction={interaction} key={interaction.interactionId} onRespond={(optionId) => void respond(interaction.interactionId, optionId)} />)}
+      {approvals.map((interaction) => <OwnerApprovalCard locale={locale} disabled={agent.status === "resuming" || pending || interaction.answer !== undefined} interaction={interaction} key={interaction.interactionId} onRespond={(optionId) => void respond(interaction.interactionId, optionId)} />)}
       {otherPrompts.map((item) => <section className="border border-blueprint/40 bg-chalk p-3" key={item.interactionId}>
         <p className="text-base">{item.request.prompt}</p>
         <div className="mt-3 flex flex-wrap gap-2">{item.request.options?.map((option) => <Button disabled={agent.status === "resuming" || pending || item.answer !== undefined} key={option.id} onClick={() => void respond(item.interactionId, option.id)} size="store" type="button" variant="store-outline">{option.label}</Button>)}</div>
       </section>)}
       {busy ? <div className="space-y-2" role="status">
-        <p className="text-sm text-graphite">กำลังอ่านข้อมูลร้าน...</p>
+        <p className="text-sm text-graphite">{en ? "Reading store data..." : "กำลังอ่านข้อมูลร้าน..."}</p>
         <Skeleton className="h-12 rounded-none" />
       </div> : null}
       <div ref={endRef} />
     </div>
-    {!liveTurnsEnabled ? <p className="border-t border-ink/20 p-3 text-sm text-soot" role="status">ยังไม่ได้ตั้งค่าผู้ช่วยแชท / Live chat is not configured.</p> : null}
+    {!liveTurnsEnabled ? <p className="border-t border-ink/20 p-3 text-sm text-soot" role="status">{en ? "Live chat is not configured." : "ยังไม่ได้ตั้งค่าผู้ช่วยแชท / Live chat is not configured."}</p> : null}
     {failure || agent.error ? <div className="border-t border-destructive p-3 text-sm text-destructive">
-      <p role="alert">เชื่อมต่อผู้ช่วยไม่ได้ กรุณาลองอีกครั้ง / Chat connection failed.</p>
-      <Button className="mt-2" disabled={busy} onClick={async () => { setFailure(false); try { await agent.resume(); } catch { setFailure(true); } }} size="store" type="button" variant="store-outline">เชื่อมต่ออีกครั้ง</Button>
+      <p role="alert">{en ? "Chat connection failed. Please try again." : "เชื่อมต่อผู้ช่วยไม่ได้ กรุณาลองอีกครั้ง / Chat connection failed."}</p>
+      <Button className="mt-2" disabled={busy} onClick={async () => { setFailure(false); try { await agent.resume(); } catch { setFailure(true); } }} size="store" type="button" variant="store-outline">{en ? "Reconnect" : "เชื่อมต่ออีกครั้ง"}</Button>
     </div> : null}
     <form className="flex gap-2 border-t-2 border-ink bg-paper p-3" onSubmit={submit}>
-      <Input aria-label="ข้อความถึงผู้ช่วยร้าน / Owner message" className="h-11 min-w-0 flex-1 rounded-none border-ink bg-chalk text-base" disabled={!liveTurnsEnabled} maxLength={4000} onChange={(e) => setDraft(e.target.value)} placeholder="ถามผู้ช่วยร้าน" readOnly={busy} value={draft} />
-      <Button className="px-3" disabled={busy || !draft.trim() || !liveTurnsEnabled} size="store" type="submit" variant="store">ส่ง / Send</Button>
+      <Input aria-label={en ? "Message to the store assistant" : "ข้อความถึงผู้ช่วยร้าน / Owner message"} className="h-11 min-w-0 flex-1 rounded-none border-ink bg-chalk text-base" disabled={!liveTurnsEnabled} maxLength={4000} onChange={(e) => setDraft(e.target.value)} placeholder={en ? "Ask the store assistant" : "ถามผู้ช่วยร้าน"} readOnly={busy} value={draft} />
+      <Button className="px-3" disabled={busy || !draft.trim() || !liveTurnsEnabled} size="store" type="submit" variant="store">{en ? "Send" : "ส่ง / Send"}</Button>
     </form>
   </section>;
 }

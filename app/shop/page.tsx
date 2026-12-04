@@ -11,7 +11,9 @@ import type { CatalogCategory } from "@/lib/catalog/seed-data";
 import { searchProducts } from "@/lib/catalog/store";
 import { departmentStats, isCatalogCategory } from "@/lib/storefront/catalog-facts";
 import { collectionScope } from "@/lib/storefront/collection-copy";
-import { collectionPath, NOINDEX } from "@/lib/storefront/seo";
+import { collectionPath, NOINDEX, pageAlternates } from "@/lib/storefront/seo";
+import { getLocale } from "@/lib/i18n/server";
+import { localePath, openGraphLocale, tr, type Locale } from "@/lib/i18n/locale";
 import { cn } from "@/lib/class-names";
 
 const PAGE_SIZE = 12;
@@ -50,29 +52,46 @@ export async function generateMetadata({
   searchParams: Promise<ShopSearchParams>;
 }): Promise<Metadata> {
   const params = readParams(await searchParams);
+  const locale = await getLocale();
   const category = parseCategory(params.category);
   const query = params.q?.trim();
-  const canonical = collectionPath(category);
+  const alternates = pageAlternates(locale, category ? `/shop?category=${category}` : "/shop");
+  const canonical = alternates.canonical;
 
-  const title = category
-    ? `หมวด${categoryCopy[category].nameTh} / ${categoryCopy[category].nameEn}`
-    : "ของใช้ประจำวัน / Everyday goods";
-  const description = category
-    ? `${collectionScope[category].th} ${collectionScope[category].en} ร้านค้าตัวอย่าง ชำระเงินแบบทดลอง / Demo store, mock payment.`
-    : "ร้านค้าตัวอย่างของใช้ประจำวัน 30 รายการ ราคาเป็นบาท สั่งและชำระเงินแบบทดลอง ไม่ตัดเงินจริง / A demo store of 30 everyday goods in THB with mock checkout and a Thai and English shopping chat.";
+  const title =
+    locale === "en"
+      ? category
+        ? categoryCopy[category].nameEn
+        : "Everyday goods"
+      : category
+        ? `หมวด${categoryCopy[category].nameTh} / ${categoryCopy[category].nameEn}`
+        : "ของใช้ประจำวัน / Everyday goods";
+  const description =
+    locale === "en"
+      ? category
+        ? `${collectionScope[category].en} A demo store with mock payment.`
+        : "A demo store of 30 everyday goods priced in Thai baht, with mock checkout and a shopping chat that answers in English."
+      : category
+        ? `${collectionScope[category].th} ${collectionScope[category].en} ร้านค้าตัวอย่าง ชำระเงินแบบทดลอง / Demo store, mock payment.`
+        : "ร้านค้าตัวอย่างของใช้ประจำวัน 30 รายการ ราคาเป็นบาท สั่งและชำระเงินแบบทดลอง ไม่ตัดเงินจริง / A demo store of 30 everyday goods in THB with mock checkout and a Thai and English shopping chat.";
 
   return {
     title,
     description,
-    alternates: { canonical },
+    alternates,
     openGraph: {
       title,
       description,
       url: canonical,
       siteName: "Eve Commerce (demo)",
-      locale: "th_TH",
+      locale: openGraphLocale(locale),
       type: "website",
-      images: [{ url: "/images/products/cotton-bath-towel.webp", alt: "ผ้าขนหนูอาบน้ำฝ้าย" }],
+      images: [
+        {
+          url: "/images/products/cotton-bath-towel.webp",
+          alt: tr(locale, "ผ้าขนหนูอาบน้ำฝ้าย", "Cotton bath towel"),
+        },
+      ],
     },
     // Search results stay out of the index whatever the INDEXABLE flag says.
     ...(query ? { robots: NOINDEX } : {}),
@@ -80,11 +99,13 @@ export async function generateMetadata({
 }
 
 function shopHref({
+  locale,
   category,
   query,
   sort,
   limit,
 }: {
+  locale: Locale;
   category?: string;
   query?: string;
   sort?: SortKey;
@@ -96,7 +117,7 @@ function shopHref({
   if (sort && sort !== "default") params.set("sort", sort);
   if (limit) params.set("limit", String(limit));
   const qs = params.toString();
-  return qs ? `/shop?${qs}` : "/shop";
+  return localePath(locale, qs ? `/shop?${qs}` : "/shop");
 }
 
 const chipClass = (active: boolean) =>
@@ -107,7 +128,8 @@ const chipClass = (active: boolean) =>
 
 export default async function ShopPage({ searchParams }: { searchParams: Promise<ShopSearchParams> }) {
   const params = readParams(await searchParams);
-  const query = params.q?.trim() ?? "";
+  const locale = await getLocale();
+  const query = params.q?.trim() ?? ""; 
   const category = parseCategory(params.category);
   // An unknown category is a missing collection, matching /api/catalog's 400.
   if (params.category && !category) notFound();
@@ -140,20 +162,22 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
     <div className="mx-auto max-w-7xl px-3 pt-4 pb-10 sm:px-6 sm:pt-6">
       {isHome ? (
         <>
-          <HomeHero collage={collage} total={rawItems.length} />
-          <TrustStrip />
-          <DepartmentIndex stats={stats} />
-          <FeaturedShelf products={featured} />
+          <HomeHero collage={collage} locale={locale} total={rawItems.length} />
+          <TrustStrip locale={locale} />
+          <DepartmentIndex locale={locale} stats={stats} />
+          <FeaturedShelf locale={locale} products={featured} />
         </>
       ) : category ? (
-        <CollectionHeader category={category} stats={stats.get(category)} />
+        <CollectionHeader category={category} locale={locale} stats={stats.get(category)} />
       ) : (
         <section className="border-b border-ink/20 pb-4">
           <h1 className="font-display text-2xl leading-tight font-bold tracking-tight text-ink sm:text-3xl">
-            ผลการค้นหา “{query}”
+            {tr(locale, `ผลการค้นหา “${query}”`, `Search results for “${query}”`)}
           </h1>
           <p className="mt-1 text-sm text-soot sm:text-base">
-            พบ <span className="font-mono font-semibold text-ink tabular-nums">{sortedItems.length}</span> รายการในแคตตาล็อกตัวอย่าง
+            {tr(locale, "พบ", "Found")}{" "}
+            <span className="font-mono font-semibold text-ink tabular-nums">{sortedItems.length}</span>{" "}
+            {tr(locale, "รายการในแคตตาล็อกตัวอย่าง", sortedItems.length === 1 ? "item in the sample catalog" : "items in the sample catalog")}
           </p>
         </section>
       )}
@@ -166,39 +190,41 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
         {isHome ? (
           <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
             <h2 className="font-display text-2xl font-bold text-ink" id="catalog-title">
-              สินค้าทั้งหมด
+              {tr(locale, "สินค้าทั้งหมด", "All products")}
             </h2>
-            <p className="text-sm text-graphite" lang="en">
-              Full demo catalog
-            </p>
+            {locale === "th" ? (
+              <p className="text-sm text-graphite" lang="en">
+                Full demo catalog
+              </p>
+            ) : null}
           </div>
         ) : (
           <h2 className="sr-only" id="catalog-title">
-            รายการสินค้า
+            {tr(locale, "รายการสินค้า", "Product list")}
           </h2>
         )}
 
-        <div aria-label="ตัวกรองหมวดสินค้าและเรียงลำดับ" className="flex flex-col gap-3" role="group">
+        <div aria-label={tr(locale, "ตัวกรองหมวดสินค้าและเรียงลำดับ", "Department filter and sort order")} className="flex flex-col gap-3" role="group">
           <div className="relative min-w-0">
             <nav
-              aria-label="หมวดสินค้า"
+              aria-label={tr(locale, "หมวดสินค้า", "Departments")}
               className="scrollbar-hide cat-scroll-fade flex items-center gap-1.5 overflow-x-auto pr-8 pb-1 lg:flex-wrap lg:pr-0 lg:pb-0"
             >
               <Link
                 aria-current={!category ? "page" : undefined}
                 className={chipClass(!category)}
-                href={shopHref({ query, sort })}
+                href={shopHref({ locale, query, sort })}
               >
-                ทั้งหมด
+                {tr(locale, "ทั้งหมด", "All")}
               </Link>
               {departments.map((department) => (
                 <Link
                   aria-current={category === department.id ? "page" : undefined}
                   className={chipClass(category === department.id)}
-                  href={shopHref({ category: department.id, query, sort })}
+                  href={shopHref({ locale, category: department.id, query, sort })}
                   key={department.id}
                 >
-                  {department.nameTh}
+                  {tr(locale, department.nameTh, department.nameEn)}
                 </Link>
               ))}
             </nav>
@@ -206,19 +232,19 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
 
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-ink/10 pt-2.5">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-sm text-graphite">เรียงตาม:</span>
-              <div aria-label="เรียงลำดับสินค้า" className="flex flex-wrap items-center gap-1" role="group">
+              <span className="text-sm text-graphite">{tr(locale, "เรียงตาม:", "Sort by:")}</span>
+              <div aria-label={tr(locale, "เรียงลำดับสินค้า", "Sort products")} className="flex flex-wrap items-center gap-1" role="group">
                 {(
                   [
-                    { id: "default", label: "ชื่อสินค้า" },
-                    { id: "price-asc", label: "ราคาต่ำไปสูง" },
-                    { id: "price-desc", label: "ราคาสูงไปต่ำ" },
+                    { id: "default", label: tr(locale, "ชื่อสินค้า", "Name") },
+                    { id: "price-asc", label: tr(locale, "ราคาต่ำไปสูง", "Price, low to high") },
+                    { id: "price-desc", label: tr(locale, "ราคาสูงไปต่ำ", "Price, high to low") },
                   ] as const
                 ).map((option) => (
                   <Link
                     aria-current={sort === option.id ? "true" : undefined}
                     className={chipClass(sort === option.id)}
-                    href={shopHref({ category, query, sort: option.id })}
+                    href={shopHref({ locale, category, query, sort: option.id })}
                     key={option.id}
                   >
                     {option.label}
@@ -228,15 +254,16 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
             </div>
             <div className="flex items-center gap-3">
               <span className="text-sm text-soot">
-                แสดง <strong className="font-mono font-bold text-ink tabular-nums">{items.length}</strong> จาก{" "}
-                {sortedItems.length} รายการ
+                {tr(locale, "แสดง", "Showing")}{" "}
+                <strong className="font-mono font-bold text-ink tabular-nums">{items.length}</strong>{" "}
+                {tr(locale, `จาก ${sortedItems.length} รายการ`, `of ${sortedItems.length}`)}
               </span>
               {hasFilter ? (
                 <Link
                   className="inline-flex min-h-11 items-center px-2 text-sm font-semibold text-hivis-ink underline underline-offset-4 hover:text-ink"
-                  href="/shop"
+                  href={localePath(locale, "/shop")}
                 >
-                  ล้างตัวกรอง
+                  {tr(locale, "ล้างตัวกรอง", "Clear filters")}
                 </Link>
               ) : null}
             </div>
@@ -245,12 +272,16 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
 
         <div className="mt-5">
           {items.length === 0 ? (
-            <NoResults categoryName={category ? categoryCopy[category].nameTh : undefined} query={query || undefined} />
+            <NoResults
+              categoryName={category ? tr(locale, categoryCopy[category].nameTh, categoryCopy[category].nameEn) : undefined}
+              locale={locale}
+              query={query || undefined}
+            />
           ) : (
             <ul className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4">
               {items.map((product) => (
                 <li className="min-w-0 scroll-mt-24" id={product.id} key={product.id}>
-                  <ProductCard product={product} />
+                  <ProductCard locale={locale} product={product} />
                 </li>
               ))}
             </ul>
@@ -259,16 +290,16 @@ export default async function ShopPage({ searchParams }: { searchParams: Promise
             <div className="mt-5 flex justify-center">
               <Link
                 className={buttonVariants({ variant: "store-outline", size: "store" })}
-                href={`${shopHref({ category, query, sort, limit: items.length + PAGE_SIZE })}#${encodeURIComponent(nextProduct.id)}`}
+                href={`${shopHref({ locale, category, query, sort, limit: items.length + PAGE_SIZE })}#${encodeURIComponent(nextProduct.id)}`}
               >
-                ดูสินค้าเพิ่ม
+                {tr(locale, "ดูสินค้าเพิ่ม", "Show more products")}
               </Link>
             </div>
           ) : null}
         </div>
       </section>
 
-      {isHome ? <AgentBand /> : null}
+      {isHome ? <AgentBand locale={locale} /> : null}
     </div>
   );
 }

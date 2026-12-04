@@ -1,19 +1,20 @@
 import { Check } from "lucide-react";
+import { tr, type Locale } from "@/lib/i18n/locale";
 import { cn } from "@/lib/class-names";
 
 const steps = [
-  { id: "cart", label: "ตะกร้า" },
-  { id: "pay", label: "ชำระเงินทดลอง" },
-  { id: "receipt", label: "ใบเสร็จ" },
+  { id: "cart", th: "ตะกร้า", en: "Cart" },
+  { id: "pay", th: "ชำระเงินทดลอง", en: "Demo payment" },
+  { id: "receipt", th: "ใบเสร็จ", en: "Receipt" },
 ] as const;
 
 export type CheckoutStep = (typeof steps)[number]["id"];
 
 /** Three-step header for cart, demo payment and receipt. The current step carries aria-current="step". */
-export function CheckoutSteps({ current }: { current: CheckoutStep }) {
+export function CheckoutSteps({ current, locale }: { current: CheckoutStep; locale: Locale }) {
   const currentIndex = steps.findIndex((step) => step.id === current);
   return (
-    <nav aria-label="ขั้นตอนการสั่งซื้อทดลอง" className="mb-5">
+    <nav aria-label={tr(locale, "ขั้นตอนการสั่งซื้อทดลอง", "Demo checkout steps")} className="mb-5">
       <ol className="grid grid-cols-3 border border-ink/20 bg-chalk">
         {steps.map((step, index) => {
           const done = index < currentIndex;
@@ -30,8 +31,8 @@ export function CheckoutSteps({ current }: { current: CheckoutStep }) {
               key={step.id}
             >
               {done ? <Check aria-hidden className="size-4 shrink-0 text-success" /> : null}
-              <span>{step.label}</span>
-              {done ? <span className="sr-only">(เสร็จแล้ว)</span> : null}
+              <span>{tr(locale, step.th, step.en)}</span>
+              {done ? <span className="sr-only">{tr(locale, "(เสร็จแล้ว)", "(done)")}</span> : null}
             </li>
           );
         })}

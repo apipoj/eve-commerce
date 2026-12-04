@@ -7,7 +7,8 @@ import * as jsxRuntime from "react/jsx-runtime";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { ReactNode } from "react";
 import { formatThb } from "../catalog/money.ts";
-import { formatShopDateTimeTh } from "../commerce/shop-time.ts";
+import { formatShopDateTimeFor } from "../commerce/shop-time.ts";
+import * as i18n from "../i18n/locale.ts";
 import { orderReference } from "../storefront/order-reference.ts";
 
 async function paymentHtml(status: "new" | "fulfilled" | "cancelled") {
@@ -29,7 +30,8 @@ async function paymentHtml(status: "new" | "fulfilled" | "cancelled") {
     "@/components/ui/button": { Button: container, buttonVariants: () => "" },
     "@/lib/catalog/money": { formatThb },
     "@/lib/commerce/app-checkout": { appCheckout: () => ({ readOrderByPaymentToken: async () => ({ ok: true, value: order }) }) },
-    "@/lib/commerce/shop-time": { formatShopDateTimeTh },
+    "@/lib/commerce/shop-time": { formatShopDateTimeFor },
+    "@/lib/i18n/locale": i18n, "@/lib/i18n/server": { getLocale: async () => "th" },
     "@/lib/storefront/error-copy": {},
     "@/lib/storefront/order-reference": { orderReference },
     "@/lib/class-names": { cn: (...values: unknown[]) => values.filter(Boolean).join(" ") },

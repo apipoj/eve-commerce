@@ -5,6 +5,7 @@ import { asCatalogCategory } from "@/lib/catalog/category-copy";
 import { formatThb } from "@/lib/catalog/money";
 import { productImageSrc } from "@/lib/catalog/product-images";
 import { productPath } from "@/lib/storefront/seo";
+import { tr, type Locale } from "@/lib/i18n/locale";
 import { cn } from "@/lib/class-names";
 
 export type ProductCardItem = {
@@ -18,14 +19,16 @@ export type ProductCardItem = {
   stock: number;
 };
 
-/** Shared card anatomy for photo and plate products: media, Thai name, English name, price, stock. */
+/** Shared card anatomy for photo and plate products: media, name (Thai pages add the English name), price, stock. */
 export function ProductCard({
   product,
   headingLevel = "h3",
+  locale,
   sizes = "(min-width: 1024px) 25vw, (min-width: 768px) 33vw, 50vw",
 }: {
   product: ProductCardItem;
   headingLevel?: "h2" | "h3";
+  locale: Locale;
   sizes?: string;
 }) {
   const Heading = headingLevel;
@@ -40,12 +43,13 @@ export function ProductCard({
       data-price-satang={product.priceThbSatang}
       data-sku={product.sku}
       data-stock={product.stock}
-      href={productPath(product.id)}
+      href={productPath(product.id, locale)}
     >
       <div className="relative border-b border-ink/15">
         <ProductMedia
           alt=""
           category={category}
+          locale={locale}
           productId={product.id}
           sizes={sizes}
           sku={product.sku}
@@ -60,18 +64,24 @@ export function ProductCard({
 
       <div className="flex flex-1 flex-col p-3 sm:p-4">
         <Heading className="font-display text-base leading-snug font-bold text-ink transition-colors group-hover:text-hivis-ink sm:text-lg">
-          {product.nameTh}
+          {tr(locale, product.nameTh, product.nameEn)}
         </Heading>
-        <p className="mt-0.5 mb-2 line-clamp-1 text-sm text-graphite sm:mb-3" lang="en">
-          {product.nameEn}
-        </p>
-        <SalePrice product={product} />
+        {locale === "th" ? (
+          <p className="mt-0.5 mb-2 line-clamp-1 text-sm text-graphite sm:mb-3" lang="en">
+            {product.nameEn}
+          </p>
+        ) : (
+          <div className="mb-2 sm:mb-3" />
+        )}
+        <SalePrice locale={locale} product={product} />
         <div className="mt-auto flex flex-wrap items-baseline justify-between gap-x-2 border-t border-ink/10 pt-2.5">
           <p className="font-mono text-base font-bold text-ink tabular-nums sm:text-lg">
             {formatThb(product.priceThbSatang)}
           </p>
           <p className={cn("text-sm", inStock ? "text-success" : "text-destructive")}>
-            {inStock ? `มีสินค้า ${product.stock} ชิ้น` : "หมดสต็อก"}
+            {inStock
+              ? tr(locale, `มีสินค้า ${product.stock} ชิ้น`, `${product.stock} in stock`)
+              : tr(locale, "หมดสต็อก", "Out of stock")}
           </p>
         </div>
       </div>

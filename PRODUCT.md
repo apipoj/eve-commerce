@@ -14,7 +14,9 @@ Thai and English speaking shoppers on phone first (360px) and desktop (1280px). 
 - Catalog tool, cart, order and /pay behaviour must not change. Only presentation, layout and copy.
 - Thai copy and English copy must pass the banned-words list (no em dash, no en dash, no hype words such as ยกระดับ, ครบวงจร, ปลดล็อก).
 - Never show internal order UUIDs to shoppers.
-- Recorder and test selectors that must survive: assistant bubble `div.mr-8`, user bubble `ml-8`, `[data-chat-text]`, `p.type-body`, send button text `ส่ง / Send`, input `aria-label="Message"`, `Pay (demo)`, `#deliveryAddress`, `เพิ่มลงตะกร้า`, `ยืนยันสร้างออเดอร์ทดลอง`, `ชำระเงินทดลองสำเร็จแล้ว`.
+- Language: Thai stays at the plain URLs and English lives under `/en`. A header TH / EN switch keeps the current page. The chat replies in the page language on every turn.
+- English selector equivalents on `/en` pages: send button text `Send`, input `aria-label="Message"`, add to cart `Add to cart`, create order `Place demo order`, paid slip `Demo payment complete`. `Pay (demo)`, `#deliveryAddress`, `[data-chat-text]` and the bubble classes are the same in both languages.
+- Recorder and test selectors that must survive (Thai pages): assistant bubble `div.mr-8`, user bubble `ml-8`, `[data-chat-text]`, `p.type-body`, send button text `ส่ง / Send`, input `aria-label="Message"`, `Pay (demo)`, `#deliveryAddress`, `เพิ่มลงตะกร้า`, `ยืนยันสร้างออเดอร์ทดลอง`, `ชำระเงินทดลองสำเร็จแล้ว`.
 - Thai text is never below 14px. Touch targets are at least 44px. Focus is always visible. Respect prefers-reduced-motion.
 
 ## Brand

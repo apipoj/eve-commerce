@@ -80,9 +80,9 @@ export function formatThbShort(satang: number): string {
   }).format(satang / 100);
 }
 
-export function formatPriceRange(minSatang: number, maxSatang: number): string {
+export function formatPriceRange(minSatang: number, maxSatang: number, locale: "th" | "en" = "th"): string {
   if (minSatang === maxSatang) return formatThbShort(minSatang);
-  return `${formatThbShort(minSatang)} ถึง ${formatThbShort(maxSatang)}`;
+  return `${formatThbShort(minSatang)} ${locale === "en" ? "to" : "ถึง"} ${formatThbShort(maxSatang)}`;
 }
 
 /** Same category first, then fill from other categories in catalog order, up to `count`. */

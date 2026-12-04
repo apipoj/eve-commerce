@@ -1,5 +1,6 @@
 import { Fragment, type ReactNode } from "react";
 import Link from "next/link";
+import { isStorefrontPath, localePath, splitLocalePath, type Locale } from "@/lib/i18n/locale";
 
 const MARK_PATTERN = /(\*\*([^*]+)\*\*|\*([^*\n]+)\*|`([^`]+)`|\[([^\]]+)\]\((https?:\/\/[^\s)]+|\/[^\s)]+)\)|(https?:\/\/[^\s<]+))/g;
 
@@ -23,12 +24,21 @@ function pathFromHref(href: string) {
   }
 }
 
-function renderLink(href: string, label: string, key: string) {
+// Replies carry Thai-form paths such as /shop/x; on English pages they open the English twin.
+function pageHref(path: string, locale: Locale) {
+  return isStorefrontPath(splitLocalePath(path).path) ? localePath(locale, path) : path;
+}
+
+function renderLink(href: string, label: string, key: string, locale: Locale) {
   const className = "break-all font-medium text-hivis-ink underline decoration-hivis-ink/60 underline-offset-2 transition-colors hover:text-ink";
   if (isInternalHref(href)) {
+    const path = pathFromHref(href);
+    const target = pageHref(path, locale);
+    // A bare address shows the English address too, not only the link behind it.
+    const shown = label === href && href !== path ? href.replace(path, target) : label;
     return (
-      <Link className={className} href={pathFromHref(href)} key={key}>
-        {label}
+      <Link className={className} href={target} key={key}>
+        {shown}
       </Link>
     );
   }
@@ -39,7 +49,7 @@ function renderLink(href: string, label: string, key: string) {
   );
 }
 
-function inlinePieces(text: string, keyPrefix: string): ReactNode[] {
+function inlinePieces(text: string, keyPrefix: string, locale: Locale): ReactNode[] {
   const nodes: ReactNode[] = [];
   const pattern = new RegExp(MARK_PATTERN.source, "g");
   let last = 0;
@@ -56,8 +66,8 @@ function inlinePieces(text: string, keyPrefix: string): ReactNode[] {
           {match[4]}
         </code>,
       );
-    } else if (match[5] && match[6]) nodes.push(renderLink(match[6], match[5], key));
-    else if (match[7]) nodes.push(renderLink(match[7], match[7], key));
+    } else if (match[5] && match[6]) nodes.push(renderLink(match[6], match[5], key, locale));
+    else if (match[7]) nodes.push(renderLink(match[7], match[7], key, locale));
     last = match.index + match[0].length;
     index += 1;
   }
@@ -69,7 +79,7 @@ function isBullet(line: string) {
   return /^[-*]\s+/.test(line);
 }
 
-export function ChatMarkdown({ text }: { text: string }) {
+export function ChatMarkdown({ text, locale = "th" }: { text: string; locale?: Locale }) {
   const lines = text.split("\n");
   const blocks: ReactNode[] = [];
   let index = 0;
@@ -83,7 +93,7 @@ export function ChatMarkdown({ text }: { text: string }) {
       blocks.push(
         <ul className="my-1 list-disc pl-5" key={`ul-${index}`}>
           {items.map((item, itemIndex) => (
-            <li key={`li-${index}-${itemIndex}`}>{inlinePieces(item, `li-${index}-${itemIndex}`)}</li>
+            <li key={`li-${index}-${itemIndex}`}>{inlinePieces(item, `li-${index}-${itemIndex}`, locale)}</li>
           ))}
         </ul>,
       );
@@ -100,7 +110,7 @@ export function ChatMarkdown({ text }: { text: string }) {
           {paragraph.map((line, lineIndex) => (
             <Fragment key={`l-${index}-${lineIndex}`}>
               {lineIndex > 0 ? "\n" : null}
-              {inlinePieces(line, `p-${index}-${lineIndex}`)}
+              {inlinePieces(line, `p-${index}-${lineIndex}`, locale)}
             </Fragment>
           ))}
         </p>,

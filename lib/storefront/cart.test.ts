@@ -7,6 +7,7 @@ import * as jsxRuntime from "react/jsx-runtime";
 import { Children, isValidElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { cartUnitCount } from "../commerce/cart-count.ts";
+import * as i18n from "../i18n/locale.ts";
 
 function loadModule(path: string, deps: Record<string, unknown>, globals = {}) {
   const exports: Record<string, unknown> = {};
@@ -42,7 +43,7 @@ test("add-to-cart returns the cart unit count and revalidates the shop layout on
   const added = await add("towel", 2);
   assert.equal(added.count, 5);
   assert.deepEqual(calls, [["guest:test", "towel", 2]]);
-  assert.deepEqual(paths, [["/shop", "layout"], ["/cart"], ["/shop/towel"]]);
+  assert.deepEqual(paths, [["/shop", "layout"], ["/en/shop", "layout"], ["/cart"], ["/en/cart"], ["/shop/towel"], ["/en/shop/towel"]]);
   paths.length = 0;
   result = { ok: false, code: "INSUFFICIENT_STOCK", message: "Unavailable" };
   assert.equal(await add("towel"), result);
@@ -57,6 +58,7 @@ test("cart badge updates its count and accessible label on events and refreshed 
   let pending: Array<() => void> = [];
   const module = loadModule("../../components/shop/cart-badge.tsx", {
     "react/jsx-runtime": jsxRuntime,
+    "@/lib/i18n/locale": i18n,
     react: {
       useState(initial: number) {
         state ??= initial;
@@ -129,6 +131,7 @@ test("PDP and chat add buttons publish the returned count before refresh, only o
       "@/lib/storefront/error-copy": { cartErrorCopy: () => "Unavailable" },
       "@/lib/storefront/order-reference": { orderReference: () => "" },
       "@/lib/class-names": { cn: (...values: string[]) => values.join(" ") },
+      "@/lib/i18n/locale": i18n,
     }, { window: target, CustomEvent });
     const Component = module[name] as (props: unknown) => ReactNode;
     function findAdd(node: ReactNode): (() => Promise<void>) | undefined {

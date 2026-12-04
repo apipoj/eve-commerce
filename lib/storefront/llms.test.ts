@@ -37,3 +37,13 @@ test("llms.txt has no em or en dash characters", () => {
   const dashes = [String.fromCharCode(0x2013), String.fromCharCode(0x2014)];
   assert.ok(dashes.every((dash) => !text.includes(dash)));
 });
+
+test("llms.txt links the English pages, categories and every product", () => {
+  assert.match(text, /\(https:\/\/shop\.example\/en\/shop\)/);
+  assert.match(text, /\(https:\/\/shop\.example\/en\/shop\/about\)/);
+  assert.match(text, /\/en\/shop\?category=baby/);
+  for (const product of catalogSeedProducts) {
+    assert.ok(text.includes(`${origin}/en/shop/${product.id}`), `missing English page for ${product.id}`);
+  }
+  assert.match(text, /replies in the language of the page/);
+});

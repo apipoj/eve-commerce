@@ -49,6 +49,7 @@ test("payload is marked demo, capped at 30 and lists only the documented fields"
   assert.deepEqual(payload.query, { category: "kitchen", q: null });
   assert.deepEqual(Object.keys(payload.products[0] ?? {}).sort(), [
     "category",
+    "categoryNameEn",
     "compareAtPriceThb",
     "descriptionEn",
     "descriptionTh",
@@ -61,6 +62,7 @@ test("payload is marked demo, capped at 30 and lists only the documented fields"
     "sku",
     "stock",
     "url",
+    "urlEn",
   ]);
 });
 
@@ -72,6 +74,8 @@ test("payload links product pages and only real photos", () => {
   const alsoWithPhoto = products[1]!;
   const withoutPhoto = products[2]!;
   assert.equal(withPhoto.url, `${origin}/shop/cotton-bath-towel`);
+  assert.equal(withPhoto.urlEn, `${origin}/en/shop/cotton-bath-towel`);
+  assert.equal(withPhoto.categoryNameEn, "Home");
   assert.equal(withPhoto.image, `${origin}/images/products/cotton-bath-towel.webp`);
   assert.equal(withPhoto.priceSatang, 19900);
   assert.equal(alsoWithPhoto.image, `${origin}/images/products/foam-pillow.webp`);

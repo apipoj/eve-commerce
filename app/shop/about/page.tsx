@@ -6,45 +6,57 @@ import { buttonVariants } from "@/components/ui/button";
 import { DemoStamp } from "@/components/shop/demo-stamp";
 import { catalogCategories, catalogSeedProducts } from "@/lib/catalog/seed-data";
 import { productImageSrc } from "@/lib/catalog/product-images";
+import { getLocale } from "@/lib/i18n/server";
+import { localePath, openGraphLocale, tr, type Locale } from "@/lib/i18n/locale";
+import { pageAlternates } from "@/lib/storefront/seo";
 
 const productCount = catalogSeedProducts.length;
 const photoCount = catalogSeedProducts.filter((product) => productImageSrc(product.id)).length;
 
-export const metadata: Metadata = {
-  title: "เกี่ยวกับร้านทดลอง / About this demo store",
-  description:
-    "Eve Commerce เป็นร้านค้าตัวอย่างสำหรับทดสอบแชทซื้อของ สินค้าเป็นรายการสมมติ ชำระเงินและจัดส่งแบบทดลอง / A demo store for testing a shopping chat agent. Sample products, mock payment, nothing ships.",
-  alternates: { canonical: "/shop/about" },
-  openGraph: {
-    title: "เกี่ยวกับร้านทดลอง / About this demo store",
-    description: "Demo store facts, rules and five honest answers.",
-    url: "/shop/about",
-    siteName: "Eve Commerce (demo)",
-    locale: "th_TH",
-    type: "website",
-  },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const locale = await getLocale();
+  const alternates = pageAlternates(locale, "/shop/about");
+  const title = tr(locale, "เกี่ยวกับร้านทดลอง / About this demo store", "About this demo store");
+  return {
+    title,
+    description: tr(
+      locale,
+      "Eve Commerce เป็นร้านค้าตัวอย่างสำหรับทดสอบแชทซื้อของ สินค้าเป็นรายการสมมติ ชำระเงินและจัดส่งแบบทดลอง / A demo store for testing a shopping chat agent. Sample products, mock payment, nothing ships.",
+      "Eve Commerce is a demo store for testing a shopping chat agent. Sample products, mock payment, nothing ships.",
+    ),
+    alternates,
+    openGraph: {
+      title,
+      description: "Demo store facts, rules and five honest answers.",
+      url: alternates.canonical,
+      siteName: "Eve Commerce (demo)",
+      locale: openGraphLocale(locale),
+      type: "website",
+    },
+  };
+}
 
-const facts: Array<{ term: string; th: string; en: string }> = [
-  { term: "ประเภทร้าน", th: "ร้านค้าตัวอย่าง ไม่ใช่ร้านค้าจริง", en: "Demo store, not a real business" },
+const facts: Array<{ term: string; termEn: string; th: string; en: string }> = [
+  { term: "ประเภทร้าน", termEn: "Store type", th: "ร้านค้าตัวอย่าง ไม่ใช่ร้านค้าจริง", en: "Demo store, not a real business" },
   {
     term: "สินค้า",
+    termEn: "Products",
     th: `${productCount} รายการ ใน ${catalogCategories.length} หมวด เป็นรายการสมมติทั้งหมด`,
     en: `${productCount} sample items in ${catalogCategories.length} departments`,
   },
-  { term: "สกุลเงิน", th: "บาท (THB)", en: "Thai baht" },
-  { term: "ภาษา", th: "ไทยและอังกฤษ ทั้งหน้าร้านและแชทเว็บ", en: "Thai and English" },
-  { term: "การชำระเงิน", th: "แบบทดลอง ไม่มีช่องกรอกเลขบัตร ไม่ตัดเงินจริง", en: "Mock payment, no card fields, no charge" },
-  { term: "การจัดส่ง", th: demoShippingNoteTh(), en: demoShippingNoteEn() },
-  { term: "การคืนสินค้า", th: "ไม่มี เพราะไม่มีการขายจริง (ทดลอง)", en: "None, no real sale takes place" },
+  { term: "สกุลเงิน", termEn: "Currency", th: "บาท (THB)", en: "Thai baht (THB)" },
+  { term: "ภาษา", termEn: "Languages", th: "ไทยและอังกฤษ ทั้งหน้าร้านและแชทเว็บ", en: "Thai and English, in the shop and in the web chat" },
+  { term: "การชำระเงิน", termEn: "Payment", th: "แบบทดลอง ไม่มีช่องกรอกเลขบัตร ไม่ตัดเงินจริง", en: "Mock payment, no card fields, no charge" },
+  { term: "การจัดส่ง", termEn: "Shipping", th: demoShippingNoteTh(), en: demoShippingNoteEn() },
+  { term: "การคืนสินค้า", termEn: "Returns", th: "ไม่มี เพราะไม่มีการขายจริง (ทดลอง)", en: "None, no real sale takes place" },
 ];
 
-const rules = [
-  "สินค้าและราคาทั้งหมดใช้เพื่อทดสอบหน้าร้านและแชทเว็บเท่านั้น",
-  "กรอกที่อยู่สมมติในตะกร้า อย่าใส่ที่อยู่จริงหรือข้อมูลส่วนตัว",
-  "หน้าชำระเงินมีปุ่มชำระเงินทดลองปุ่มเดียว ไม่มีช่องกรอกเลขบัตรและไม่ตัดเงินจริง",
-  "สต็อกตัวอย่างลดลงเมื่อสร้างออเดอร์ทดลอง ตัวเลขจึงเปลี่ยนได้ระหว่างใช้งาน",
-  "ผู้ช่วย AI อ่านแคตตาล็อกได้ที่ /llms.txt และ /api/catalog แบบอ่านอย่างเดียว",
+const rules: Array<{ th: string; en: string }> = [
+  { th: "สินค้าและราคาทั้งหมดใช้เพื่อทดสอบหน้าร้านและแชทเว็บเท่านั้น", en: "All products and prices exist only to test the storefront and the web chat." },
+  { th: "กรอกที่อยู่สมมติในตะกร้า อย่าใส่ที่อยู่จริงหรือข้อมูลส่วนตัว", en: "Use a made-up address in the cart. Do not enter a real address or personal details." },
+  { th: "หน้าชำระเงินมีปุ่มชำระเงินทดลองปุ่มเดียว ไม่มีช่องกรอกเลขบัตรและไม่ตัดเงินจริง", en: "The payment page has one demo pay button. There are no card fields and nothing is charged." },
+  { th: "สต็อกตัวอย่างลดลงเมื่อสร้างออเดอร์ทดลอง ตัวเลขจึงเปลี่ยนได้ระหว่างใช้งาน", en: "Sample stock goes down when you place a demo order, so the numbers can change while you use the store." },
+  { th: "ผู้ช่วย AI อ่านแคตตาล็อกได้ที่ /llms.txt และ /api/catalog แบบอ่านอย่างเดียว", en: "AI assistants can read the catalog, read only, at /llms.txt and /api/catalog." },
 ];
 
 const faq: Array<{ q: string; qEn: string; a: string; aEn: string }> = [
@@ -80,56 +92,71 @@ const faq: Array<{ q: string; qEn: string; a: string; aEn: string }> = [
   },
 ];
 
-export default function AboutPage() {
+export default async function AboutPage() {
+  const locale = await getLocale();
   return (
     <div className="mx-auto max-w-3xl px-3 pt-5 pb-12 sm:px-6 sm:pt-8">
-      <nav aria-label="เส้นทางหน้า" className="mb-4 flex flex-wrap items-center gap-1 border-b border-ink/15 pb-2 text-sm">
+      <nav aria-label={tr(locale, "เส้นทางหน้า", "Breadcrumb")} className="mb-4 flex flex-wrap items-center gap-1 border-b border-ink/15 pb-2 text-sm">
         <Link
           className="inline-flex min-h-11 items-center px-1 text-soot transition-colors hover:text-hivis-ink hover:underline"
-          href="/shop"
+          href={localePath(locale, "/shop")}
         >
-          หน้าร้าน
+          {tr(locale, "หน้าร้าน", "Shop")}
         </Link>
         <span aria-hidden className="px-1 text-graphite">
           /
         </span>
         <span aria-current="page" className="inline-flex min-h-11 items-center px-1 font-medium text-ink">
-          เกี่ยวกับร้านทดลอง
+          {tr(locale, "เกี่ยวกับร้านทดลอง", "About the demo store")}
         </span>
       </nav>
 
       <h1 className="font-display text-3xl leading-tight font-bold tracking-tight text-ink sm:text-4xl">
-        เกี่ยวกับร้านทดลอง Eve Commerce
+        {tr(locale, "เกี่ยวกับร้านทดลอง Eve Commerce", "About the Eve Commerce demo store")}
       </h1>
-      <p className="mt-1 text-base text-graphite" lang="en">
-        About this demo store
-      </p>
+      {locale === "th" ? (
+        <p className="mt-1 text-base text-graphite" lang="en">
+          About this demo store
+        </p>
+      ) : null}
       <p className="mt-4 text-base leading-relaxed text-ink">
-        Eve Commerce เป็นร้านค้าตัวอย่างสำหรับทดสอบแชทซื้อของ เลือกสินค้าจากหน้าร้านหรือสั่งผ่านแชทเว็บได้
-        ออเดอร์และการชำระเงินทั้งหมดเป็นแบบทดลอง
+        {tr(
+          locale,
+          "Eve Commerce เป็นร้านค้าตัวอย่างสำหรับทดสอบแชทซื้อของ เลือกสินค้าจากหน้าร้านหรือสั่งผ่านแชทเว็บได้ ออเดอร์และการชำระเงินทั้งหมดเป็นแบบทดลอง",
+          "Eve Commerce is a demo store for testing a shopping chat agent. Pick products from the shop or order through the web chat. Every order and payment is a demo.",
+        )}
       </p>
-      <p className="mt-2 text-sm leading-relaxed text-soot" lang="en">
-        Eve Commerce is a demo store for testing a shopping chat agent. Orders and payments are demo only.
-      </p>
+      {locale === "th" ? (
+        <p className="mt-2 text-sm leading-relaxed text-soot" lang="en">
+          Eve Commerce is a demo store for testing a shopping chat agent. Orders and payments are demo only.
+        </p>
+      ) : null}
 
       <div className="mt-6 border border-ink/25 bg-chalk">
-        <DemoStamp label="ร้านทดลอง ไม่มีการเก็บเงินหรือจัดส่งจริง" />
+        <DemoStamp label={tr(locale, "ร้านทดลอง ไม่มีการเก็บเงินหรือจัดส่งจริง", "Demo store. Nothing is charged or shipped.")} />
         <section aria-labelledby="facts-title" className="px-4 py-5 sm:px-6">
           <h2 className="font-display text-xl font-bold text-ink" id="facts-title">
-            ข้อมูลร้าน{" "}
-            <span className="text-sm font-medium text-graphite" lang="en">
-              Store facts
-            </span>
+            {tr(locale, "ข้อมูลร้าน", "Store facts")}{" "}
+            {locale === "th" ? (
+              <span className="text-sm font-medium text-graphite" lang="en">
+                Store facts
+              </span>
+            ) : null}
           </h2>
           <dl className="mt-3 divide-y divide-ink/15 border-y border-ink/20 text-sm">
             {facts.map((fact) => (
               <div className="grid gap-1 py-3 sm:grid-cols-[9rem_1fr] sm:gap-3" key={fact.term}>
-                <dt className="store-label text-graphite">{fact.term}</dt>
+                <dt className="store-label text-graphite">{tr(locale, fact.term, fact.termEn)}</dt>
                 <dd className="text-ink">
-                  {fact.th}{" "}
-                  <span className="text-graphite" lang="en">
-                    / {fact.en}
-                  </span>
+                  {tr(locale, fact.th, fact.en)}
+                  {locale === "th" ? (
+                    <>
+                      {" "}
+                      <span className="text-graphite" lang="en">
+                        / {fact.en}
+                      </span>
+                    </>
+                  ) : null}
                 </dd>
               </div>
             ))}
@@ -139,16 +166,18 @@ export default function AboutPage() {
 
       <section aria-labelledby="rules-title" className="mt-10">
         <h2 className="font-display text-xl font-bold text-ink" id="rules-title">
-          กติการ้านทดลอง{" "}
-          <span className="text-sm font-medium text-graphite" lang="en">
-            Demo rules
-          </span>
+          {tr(locale, "กติการ้านทดลอง", "Demo rules")}{" "}
+          {locale === "th" ? (
+            <span className="text-sm font-medium text-graphite" lang="en">
+              Demo rules
+            </span>
+          ) : null}
         </h2>
         <ul className="mt-3 flex flex-col gap-2 text-base leading-relaxed text-ink">
           {rules.map((rule) => (
-            <li className="flex gap-3" key={rule}>
+            <li className="flex gap-3" key={rule.en}>
               <span aria-hidden className="mt-2.5 size-1.5 shrink-0 bg-blueprint" />
-              <span>{rule}</span>
+              <span>{tr(locale, rule.th, rule.en)}</span>
             </li>
           ))}
         </ul>
@@ -156,37 +185,43 @@ export default function AboutPage() {
 
       <section aria-labelledby="faq-title" className="mt-10">
         <h2 className="font-display text-xl font-bold text-ink" id="faq-title">
-          คำถามที่พบบ่อย{" "}
-          <span className="text-sm font-medium text-graphite" lang="en">
-            FAQ
-          </span>
+          {tr(locale, "คำถามที่พบบ่อย", "FAQ")}{" "}
+          {locale === "th" ? (
+            <span className="text-sm font-medium text-graphite" lang="en">
+              FAQ
+            </span>
+          ) : null}
         </h2>
         <div className="mt-3 divide-y divide-ink/15 border-y border-ink/20">
           {faq.map((item) => (
             <div className="py-5" key={item.qEn}>
-              <h3 className="font-display text-lg leading-snug font-bold text-ink">{item.q}</h3>
-              <p className="text-sm text-graphite" lang="en">
-                {item.qEn}
-              </p>
-              <p className="mt-2 text-base leading-relaxed text-ink">{item.a}</p>
-              <p className="mt-1 text-sm leading-relaxed text-soot" lang="en">
-                {item.aEn}
-              </p>
+              <h3 className="font-display text-lg leading-snug font-bold text-ink">{tr(locale, item.q, item.qEn)}</h3>
+              {locale === "th" ? (
+                <p className="text-sm text-graphite" lang="en">
+                  {item.qEn}
+                </p>
+              ) : null}
+              <p className="mt-2 text-base leading-relaxed text-ink">{tr(locale, item.a, item.aEn)}</p>
+              {locale === "th" ? (
+                <p className="mt-1 text-sm leading-relaxed text-soot" lang="en">
+                  {item.aEn}
+                </p>
+              ) : null}
             </div>
           ))}
         </div>
       </section>
 
       <div className="mt-10 flex flex-wrap items-center gap-x-5 gap-y-3">
-        <Link className={buttonVariants({ variant: "store", size: "store" })} href="/shop">
-          กลับไปหน้าร้าน
+        <Link className={buttonVariants({ variant: "store", size: "store" })} href={localePath(locale, "/shop")}>
+          {tr(locale, "กลับไปหน้าร้าน", "Back to the shop")}
         </Link>
         <Link
           className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-ink underline underline-offset-4 hover:text-hivis-ink"
-          href="/chat"
+          href={localePath(locale, "/chat")}
         >
           <MessageSquare aria-hidden className="size-4" />
-          ถามในแชทเว็บ
+          {tr(locale, "ถามในแชทเว็บ", "Ask in the web chat")}
         </Link>
       </div>
     </div>

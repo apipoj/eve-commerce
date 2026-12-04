@@ -5,6 +5,7 @@ import { Minus, Plus, Trash2 } from "lucide-react";
 import { updateCartItemAction } from "@/app/cart/actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { localePath, tr, type Locale } from "@/lib/i18n/locale";
 
 const CartQuantityUpdatesContext = createContext<{
   pendingCount: number;
@@ -20,7 +21,7 @@ export function CartQuantityUpdates({ children }: { children: ReactNode }) {
   );
 }
 
-export function CartOrderSubmitButton() {
+export function CartOrderSubmitButton({ locale }: { locale: Locale }) {
   const updates = useContext(CartQuantityUpdatesContext);
 
   return (
@@ -31,7 +32,7 @@ export function CartOrderSubmitButton() {
       type="submit"
       variant="store"
     >
-      ยืนยันสร้างออเดอร์ทดลอง
+      {tr(locale, "ยืนยันสร้างออเดอร์ทดลอง", "Place demo order")}
     </Button>
   );
 }
@@ -41,11 +42,13 @@ export function CartQuantityStepper({
   productName,
   initialQuantity,
   maxStock,
+  locale,
 }: {
   productId: string;
   productName: string;
   initialQuantity: number;
   maxStock: number;
+  locale: Locale;
 }) {
   const [draft, setDraft] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState<number | null>(null);
@@ -88,23 +91,23 @@ export function CartQuantityStepper({
   }, [productId, quantity, queued, saving]);
 
   const feedback = hasPendingChange
-    ? "กำลังบันทึก…"
+    ? tr(locale, "กำลังบันทึก…", "Saving…")
     : submitted === null
       ? ""
       : !failed && submitted === initialQuantity
-        ? "บันทึกแล้ว"
-        : "บันทึกไม่สำเร็จ";
+        ? tr(locale, "บันทึกแล้ว", "Saved")
+        : tr(locale, "บันทึกไม่สำเร็จ", "Could not save");
 
   return (
     <div className="border-t border-ink/10 pt-3">
       <div className="flex items-center justify-between gap-2">
         <div
-          aria-label={`จำนวนของ ${productName}`}
+          aria-label={tr(locale, `จำนวนของ ${productName}`, `Quantity of ${productName}`)}
           className="inline-flex items-center border border-ink bg-paper"
           role="group"
         >
           <Button
-            aria-label={`ลดจำนวน ${productName}`}
+            aria-label={tr(locale, `ลดจำนวน ${productName}`, `Decrease quantity of ${productName}`)}
             className="size-11 border-0 border-r border-ink px-0"
             disabled={saving || maxStock < 1 || quantity <= 1}
             onClick={() => setDraft(String(quantity - 1))}
@@ -116,7 +119,7 @@ export function CartQuantityStepper({
           </Button>
           <Input
             aria-describedby={`stock-${productId}`}
-            aria-label={`จำนวนของ ${productName}`}
+            aria-label={tr(locale, `จำนวนของ ${productName}`, `Quantity of ${productName}`)}
             className="h-11 w-12 rounded-none border-0 bg-paper px-1 text-center font-mono text-base font-semibold text-ink tabular-nums dark:bg-paper"
             disabled={maxStock < 1}
             inputMode="numeric"
@@ -128,7 +131,7 @@ export function CartQuantityStepper({
             value={draft ?? String((saving ? submitted : null) ?? initialQuantity)}
           />
           <Button
-            aria-label={`เพิ่มจำนวน ${productName}`}
+            aria-label={tr(locale, `เพิ่มจำนวน ${productName}`, `Increase quantity of ${productName}`)}
             className="size-11 border-0 border-l border-ink px-0"
             disabled={saving || maxStock < 1 || quantity >= maxQty}
             onClick={() => setDraft(String(Math.min(maxQty, quantity + 1)))}
@@ -144,7 +147,7 @@ export function CartQuantityStepper({
           <input name="productId" type="hidden" value={productId} />
           <input name="quantity" type="hidden" value="0" />
           <Button
-            aria-label={`ลบ ${productName} ออกจากตะกร้า`}
+            aria-label={tr(locale, `ลบ ${productName} ออกจากตะกร้า`, `Remove ${productName} from cart`)}
             className="px-3"
             disabled={saving}
             size="store"
@@ -152,13 +155,13 @@ export function CartQuantityStepper({
             variant="store-outline"
           >
             <Trash2 aria-hidden className="size-4" />
-            ลบ
+            {tr(locale, "ลบ", "Remove")}
           </Button>
         </form>
       </div>
 
       <div className="mt-1 flex flex-wrap items-center justify-between gap-x-3 text-sm text-graphite">
-        <span id={`stock-${productId}`}>เลือกได้สูงสุด {maxStock} ชิ้น</span>
+        <span id={`stock-${productId}`}>{tr(locale, `เลือกได้สูงสุด ${maxStock} ชิ้น`, `Up to ${maxStock} available`)}</span>
         <span aria-live="polite" className="font-medium">{feedback}</span>
       </div>
     </div>

@@ -7,12 +7,12 @@ import * as jsxRuntime from "react/jsx-runtime";
 import { Children, isValidElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { Interaction } from "eve/events";
-import { approvalChanges } from "./approval-copy.ts";
+import { approvalChanges, ownerApprovalPrompt } from "./approval-copy.ts";
 
-type Card = (props: { interaction: Interaction; disabled: boolean; onRespond: (optionId: string) => void; }) => ReactNode;
+type Card = (props: { interaction: Interaction; disabled: boolean; onRespond: (optionId: string) => void; locale?: "th" | "en"; }) => ReactNode;
 const source = ts.transpileModule(readFileSync(new URL("../../components/admin/approval-card.tsx", import.meta.url), "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX } }).outputText;
 const Button = ({ children, disabled, onClick }: { children?: ReactNode; disabled?: boolean; onClick?: () => void; }) => jsxRuntime.jsx("button", { children, disabled, onClick });
-const deps: Record<string, unknown> = { "react/jsx-runtime": jsxRuntime, "@/components/ui/button": { Button }, "@/lib/admin/approval-copy": { approvalChanges } };
+const deps: Record<string, unknown> = { "react/jsx-runtime": jsxRuntime, "@/components/ui/button": { Button }, "@/lib/admin/approval-copy": { approvalChanges, ownerApprovalPrompt } };
 const exports: { OwnerApprovalCard?: Card; } = {};
 runInNewContext(source, { exports, require: (name: string) => { assert.ok(Object.hasOwn(deps, name), name); return deps[name]; } });
 const Card = exports.OwnerApprovalCard!;
@@ -54,4 +54,18 @@ test("settled approvals show accepted, declined or cancelled with no decision bu
     assert.ok(renderToStaticMarkup(node).includes(copy));
     assert.equal(buttons(node).length, 0);
   }
+});
+
+test("English approval card shows the English prompt, labels and product name, and still returns the real option IDs", () => {
+  const answered: string[] = [];
+  const node = Card({ interaction, disabled: false, onRespond: (id) => answered.push(id), locale: "en" });
+  const html = renderToStaticMarkup(node);
+  for (const text of ["Before", "After", "฿100", "฿90", "Approve", "Do not approve", "Fake product", "Change price: Fake product from ฿100.00 to ฿90.00"]) {
+    assert.ok(html.includes(text), text);
+  }
+  assert.ok(!html.includes("ก่อน") && !html.includes("อนุมัติ") && !html.includes("สินค้าทดลอง"));
+  buttons(node).forEach((button) => button.onClick());
+  assert.deepEqual(answered, ["approve", "custom-deny"]);
+  const settled = renderToStaticMarkup(Card({ interaction: { ...interaction, status: "settled", outcome: "accepted" }, disabled: false, onRespond: () => assert.fail(), locale: "en" }));
+  assert.ok(settled.includes("Approved"));
 });

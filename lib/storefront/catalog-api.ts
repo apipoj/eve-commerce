@@ -1,5 +1,6 @@
 import { formatThb } from "../catalog/money.ts";
 import { productImageSrc } from "../catalog/product-images.ts";
+import { categoryCopy } from "../catalog/category-copy.ts";
 import { catalogCategories, type CatalogCategory } from "../catalog/seed-data.ts";
 import { isCatalogCategory, type CatalogItemLike } from "./catalog-facts.ts";
 import { productPath } from "./seo.ts";
@@ -50,7 +51,9 @@ export function presentCatalogProduct(product: CatalogItemLike, origin: string) 
     compareAtPriceThb: product.compareAtThbSatang == null ? null : formatThb(product.compareAtThbSatang),
     stock: product.stock,
     category: product.category,
+    categoryNameEn: isCatalogCategory(product.category) ? categoryCopy[product.category].nameEn : product.category,
     url: `${origin}${productPath(product.id)}`,
+    urlEn: `${origin}${productPath(product.id, "en")}`,
     image: image ? `${origin}${image}` : null,
   };
 }

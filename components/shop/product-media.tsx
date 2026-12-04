@@ -5,6 +5,7 @@ import { asCatalogCategory } from "@/lib/catalog/category-copy";
 import { plateFacts as lookupPlateFacts } from "@/lib/storefront/plate-facts";
 import { cn } from "@/lib/class-names";
 import type { CatalogCategory } from "@/lib/catalog/seed-data";
+import { tr, type Locale } from "@/lib/i18n/locale";
 
 function plateFacts(productId: string, sku?: string) {
   const known = lookupPlateFacts(productId);
@@ -21,7 +22,9 @@ export function ProductMedia({
   className,
   sizes = "(min-width: 1024px) 40vw, 100vw",
   priority = false,
+  locale = "th",
 }: {
+  locale?: Locale;
   productId: string;
   category: CatalogCategory;
   /** Photo alt text, also the plate's accessible name. Empty means decorative. */
@@ -39,7 +42,16 @@ export function ProductMedia({
       <ProductPlate
         category={category}
         className={className}
-        label={alt ? `แผ่นแบบสินค้า ${alt}${facts.sku ? ` รหัส ${facts.sku}` : ""}` : undefined}
+        label={
+          alt
+            ? tr(
+                locale,
+                `แผ่นแบบสินค้า ${alt}${facts.sku ? ` รหัส ${facts.sku}` : ""}`,
+                `Product plate for ${alt}${facts.sku ? `, SKU ${facts.sku}` : ""}`,
+              )
+            : undefined
+        }
+        locale={locale}
         sku={facts.sku}
         spec={facts.spec}
         variant={variant}
@@ -73,7 +85,9 @@ export function ProductThumb({
   sku,
   alt,
   className,
+  locale = "th",
 }: {
+  locale?: Locale;
   productId: string;
   category?: CatalogCategory;
   sku?: string;
@@ -94,7 +108,8 @@ export function ProductThumb({
       <ProductPlate
         category={category ?? asCatalogCategory("home")}
         className="h-full w-full"
-        label={alt ? `แผ่นแบบสินค้า ${alt}` : undefined}
+        label={alt ? tr(locale, `แผ่นแบบสินค้า ${alt}`, `Product plate for ${alt}`) : undefined}
+        locale={locale}
         sku={facts.sku}
         variant="compact"
       />

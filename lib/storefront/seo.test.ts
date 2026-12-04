@@ -7,6 +7,7 @@ import ts from "typescript";
 import { catalogSeedProducts } from "../catalog/seed-data.ts";
 import {
   CRAWLABLE_PATHS,
+  pageAlternates,
   parseIndexableFlag,
   priceDecimal,
   productJsonLd,
@@ -41,7 +42,7 @@ test("robots allows only public paths when indexing is on, never admin paths", (
   const robots = robotsConfig({ indexable: true, origin });
   assert.deepEqual(robots.rules, { userAgent: "*", allow: [...CRAWLABLE_PATHS], disallow: "/" });
   assert.equal(robots.sitemap, `${origin}/sitemap.xml`);
-  for (const path of ["/cart", "/pay", "/chat"]) {
+  for (const path of ["/cart", "/pay", "/chat", "/en/cart", "/en/pay", "/en/chat"]) {
     assert.ok(CRAWLABLE_PATHS.includes(path as never), `${path} must stay crawlable so its noindex tag is read`);
   }
   const text = JSON.stringify(robots);
@@ -145,11 +146,66 @@ test("productJsonLd leaves out image without a real photo and marks zero stock",
   assert.equal(product.offers.availability, "https://schema.org/OutOfStock");
 });
 
-test("sitemap lists the store, about page, 8 categories and every product", () => {
+test("sitemap lists every page once per language: 80 entries, each with th, en and x-default alternates", () => {
   const entries = sitemapEntries(origin, catalogSeedProducts.map((product) => product.id));
-  assert.equal(entries.length, 2 + 8 + catalogSeedProducts.length);
+  assert.equal(entries.length, 2 * (2 + 8 + catalogSeedProducts.length));
+  assert.equal(entries.length, 80);
   assert.equal(entries[0]?.url, `${origin}/shop`);
   assert.ok(entries.some((entry) => entry.url === `${origin}/shop?category=kitchen`));
   assert.ok(entries.some((entry) => entry.url === `${origin}/shop/stainless-kettle`));
+  assert.ok(entries.some((entry) => entry.url === `${origin}/en/shop?category=kitchen`));
+  assert.ok(entries.some((entry) => entry.url === `${origin}/en/shop/stainless-kettle`));
+  assert.ok(entries.some((entry) => entry.url === `${origin}/en/shop/about`));
+  assert.equal(new Set(entries.map((entry) => entry.url)).size, 80);
   assert.ok(entries.every((entry) => !/cart|pay|chat|sign-in/.test(entry.url)));
+  for (const entry of entries) {
+    const languages = entry.alternates?.languages as Record<string, string> & { th: string; en: string };
+    assert.deepEqual(Object.keys(languages).sort(), ["en", "th", "x-default"], entry.url);
+    assert.equal(languages["x-default"], languages.th, "x-default is the Thai URL");
+    assert.ok(languages.en.startsWith(`${origin}/en/`), entry.url);
+    assert.ok(!languages.th.includes("/en/"), entry.url);
+    assert.ok([languages.th, languages.en].includes(entry.url), "each entry is one of its own alternates");
+  }
+});
+
+test("pageAlternates gives each language its own canonical and the same hreflang set", () => {
+  const thai = pageAlternates("th", "/shop/cotton-bath-towel");
+  const english = pageAlternates("en", "/shop/cotton-bath-towel");
+  assert.equal(thai.canonical, "/shop/cotton-bath-towel");
+  assert.equal(english.canonical, "/en/shop/cotton-bath-towel");
+  assert.deepEqual(thai.languages, english.languages);
+  assert.deepEqual(english.languages, {
+    th: "/shop/cotton-bath-towel",
+    en: "/en/shop/cotton-bath-towel",
+    "x-default": "/shop/cotton-bath-towel",
+  });
+  assert.equal(pageAlternates("en", "/shop?category=kitchen").canonical, "/en/shop?category=kitchen");
+});
+
+test("English productJsonLd uses the English name, language, category, URLs and breadcrumbs", () => {
+  const data = productJsonLd({
+    product: towel,
+    origin,
+    categoryNameTh: "ของใช้ในบ้าน",
+    categoryNameEn: "Home",
+    imagePath: "/images/products/cotton-bath-towel.webp",
+    locale: "en",
+  });
+  const [product, breadcrumbs] = data["@graph"] as [Record<string, any>, Record<string, any>];
+  assert.equal(product.name, towel.nameEn);
+  assert.equal(product.inLanguage, "en");
+  assert.equal(product.url, `${origin}/en/shop/cotton-bath-towel`);
+  assert.equal(product.category, "Home");
+  assert.equal(product.offers.priceCurrency, "THB");
+  assert.equal(product.offers.price, "199.00");
+  assert.ok(product.description.includes(towel.descriptionEn));
+  assert.ok(!/[\u0E00-\u0E3E\u0E40-\u0E7F]/.test(JSON.stringify(data)), "English JSON-LD holds no Thai text");
+  assert.deepEqual(
+    breadcrumbs.itemListElement.map((item: any) => item.item),
+    [`${origin}/en/shop`, `${origin}/en/shop?category=home`, `${origin}/en/shop/cotton-bath-towel`],
+  );
+  assert.deepEqual(
+    breadcrumbs.itemListElement.map((item: any) => item.name),
+    ["Shop", "Home", towel.nameEn],
+  );
 });
