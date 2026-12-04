@@ -5,6 +5,8 @@ import { Pool } from "pg";
 import { catalogSeedProducts } from "../lib/catalog/seed-data.ts";
 import { products } from "../lib/db/schema/catalog.ts";
 import { discounts, ownerAuditLog } from "../lib/db/schema/admin.ts";
+import { orders } from "../lib/db/schema/commerce.ts";
+import { demoAddressForIndex } from "../lib/commerce/demo-addresses.ts";
 
 nextEnv.loadEnvConfig(process.cwd());
 const connectionString = process.env.DATABASE_URL;
@@ -15,7 +17,7 @@ const pool = new Pool({ connectionString });
 try {
   const db = drizzle({ client: pool });
   const ids = catalogSeedProducts.map((p) => p.id);
-  const restoredCount = await db.transaction(async (tx) => {
+  const restored = await db.transaction(async (tx) => {
     const campaigns = await tx.select().from(discounts).where(isNull(discounts.endedAt)).orderBy(discounts.id).for("update");
     const affected = campaigns.filter((c) => c.items.some((p) => ids.includes(p.id)));
     if (affected.some((c) => c.items.some((p) => !ids.includes(p.id)))) {
@@ -32,12 +34,16 @@ try {
     }
     if (affected.length) await tx.update(discounts).set({ endedAt: new Date() })
       .where(and(inArray(discounts.id, affected.map((c) => c.id)), isNull(discounts.endedAt)));
+    const demoOrders = await tx.select({ id: orders.id }).from(orders).orderBy(orders.createdAt, orders.id).for("update");
+    for (const [index, order] of demoOrders.entries()) {
+      await tx.update(orders).set({ deliveryAddress: demoAddressForIndex(index) }).where(eq(orders.id, order.id));
+    }
     const after = await tx.select().from(products).where(inArray(products.id, ids));
     await tx.insert(ownerAuditLog).values({
       id: crypto.randomUUID(), actorId: "local:operator", tool: "demo-restore", targetType: "catalog", targetId: "seed-products",
       input: { productIds: ids }, before, after, status: "applied",
     });
-    return before.length;
+    return { products: before.length, addresses: demoOrders.length };
   }, { isolationLevel: "serializable" });
-  console.info(`Restored ${restoredCount} existing fake products. No rows were deleted.`);
+  console.info(`Restored ${restored.products} existing fake products and ${restored.addresses} demo order addresses. No rows were deleted.`);
 } finally { await pool.end(); }
