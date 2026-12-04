@@ -107,9 +107,11 @@ ORDER BY created_at, id;
 ```
 
 For a hand-applied upgrade, start a transaction, execute the complete contents of
-`migrations/postgres/0003_owner_admin.sql`, then run the following exact ledger
+`migrations/postgres/0003_owner_admin.sql` and then the complete contents of
+`migrations/postgres/0004_english_copy.sql`, then run the following exact ledger
 repair in the same transaction and commit. It inserts missing entries for 0000
-to 0004. Hashes are SHA-256 of the exact migration file bytes; `created_at` is the
+to 0004, so both files must have run before it. If you leave 0004 out, delete its
+VALUES row (the last one) from the repair too. Hashes are SHA-256 of the exact migration file bytes; `created_at` is the
 journal `when`, not the execution time. If an existing row at one of these
 timestamps has a different hash, investigate before continuing.
 
@@ -131,8 +133,8 @@ WHERE NOT EXISTS (
 
 Verify the five hash/timestamp pairs with the SELECT above. Alternatively,
 repair only the already-applied 0000 through 0002 entries (use the first three
-VALUES rows), then run the approved migration step to apply 0003 and record its
-ledger row before deploying this code. `pnpm db:migrate` uses `DATABASE_URL_UNPOOLED`; previews
+VALUES rows), then run the approved migration step to apply 0003 and 0004 and record their
+ledger rows before deploying this code. `pnpm db:migrate` uses `DATABASE_URL_UNPOOLED`; previews
 skip migrations during builds. Never point a preview at the production DB.
 
 ## English product copy migration 0004
