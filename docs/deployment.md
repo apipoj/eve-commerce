@@ -48,6 +48,22 @@ flow. Use `EVEY_LOCAL_PHONE_AUTH=1 pnpm dev` only for loopback development.
    saved details can be shared with the model for requested tasks and set a policy
    for data retention, account recovery, phone-number recycling, and removal.
 
+## Model provider (direct Anthropic first)
+
+When `ANTHROPIC_API_KEY` is set, every live turn (the main agent, the owner chat
+and the browser subagent) calls Anthropic directly through `eve/models/anthropic`
+(the AI SDK Anthropic provider) with the Claude API model id `claude-sonnet-5-5`
+(Claude Sonnet 5.5). AI Gateway is not called, so a Gateway account that still
+needs customer verification (`403 customer_verification_required`) does not
+block chat. When the key is unset, turns fall back to AI Gateway
+(`AI_GATEWAY_API_KEY` or Vercel OIDC) and the shopper's saved Gateway model.
+
+- `ANTHROPIC_API_KEY` is optional in `lib/environment/env.ts`. Set it for Preview
+  and Production in Vercel as a Sensitive variable, through Captain's secret card
+  only. Never paste it in chat, logs or the repo.
+- After setting it, redeploy (env changes apply to new deployments only), then
+  send one message in `/chat`: a reply means the direct path works.
+
 ## Judged Vercel deploy (DevOps, after Captain's GO only)
 
 Canonical, sitemap, robots, JSON-LD and `llms.txt` URLs use `BETTER_AUTH_URL`, and fall back to `VERCEL_PROJECT_PRODUCTION_URL` when that is unset. A production build never emits `localhost` or `127.0.0.1`.
