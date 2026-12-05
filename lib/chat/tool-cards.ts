@@ -5,18 +5,34 @@ export type ChatProduct = {
   nameTh: string;
   nameEn: string;
   priceThb: string;
+  priceThbSatang?: number;
+  descriptionTh?: string;
+  descriptionEn?: string;
   stock: number;
 };
 
+export type ChatCartItem = {
+  productId: string;
+  sku?: string;
+  nameTh: string;
+  nameEn: string;
+  quantity: number;
+  unitPriceThb?: string;
+  lineTotalThb: string;
+  stock?: number;
+};
+
 export type ChatCartSummary = {
-  items: {
-    productId: string;
-    nameTh: string;
-    nameEn: string;
-    quantity: number;
-    lineTotalThb: string;
-  }[];
+  items: ChatCartItem[];
   subtotalThb: string;
+  subtotalThbSatang?: number;
+};
+
+export type ProductPresentationMode = "none" | "single" | "shortlist" | "compare";
+
+export type ProductPresentation = {
+  mode: ProductPresentationMode;
+  products: ChatProduct[];
 };
 
 export type ChatOrderSummary = {
@@ -88,7 +104,34 @@ function productFromUnknown(value: unknown): ChatProduct | null {
   const category = asString(value.category) ?? "";
   const stock = asNumber(value.stock);
   if (!id || !nameTh || !nameEn || !priceThb || stock == null) return null;
-  return { id, sku, category, nameTh, nameEn, priceThb, stock };
+  const priceThbSatang = asNumber(value.priceThbSatang);
+  const descriptionTh = asString(value.descriptionTh);
+  const descriptionEn = asString(value.descriptionEn);
+  return {
+    id,
+    sku,
+    category,
+    nameTh,
+    nameEn,
+    priceThb,
+    ...(priceThbSatang != null ? { priceThbSatang } : {}),
+    ...(descriptionTh ? { descriptionTh } : {}),
+    ...(descriptionEn ? { descriptionEn } : {}),
+    stock,
+  };
+}
+
+function mergeChatProduct(existing: ChatProduct, incoming: ChatProduct): ChatProduct {
+  return {
+    ...existing,
+    sku: incoming.sku || existing.sku,
+    category: incoming.category || existing.category,
+    priceThb: incoming.priceThb || existing.priceThb,
+    priceThbSatang: incoming.priceThbSatang ?? existing.priceThbSatang,
+    descriptionTh: incoming.descriptionTh ?? existing.descriptionTh,
+    descriptionEn: incoming.descriptionEn ?? existing.descriptionEn,
+    stock: incoming.stock,
+  };
 }
 
 function orderFromUnknown(value: unknown): ChatOrderSummary | null {
@@ -108,8 +151,9 @@ function orderFromUnknown(value: unknown): ChatOrderSummary | null {
 
 function cartFromUnknown(value: unknown): ChatCartSummary | null {
   if (!isRecord(value)) return null;
-  if (!Array.isArray(value.items) || !asString(value.subtotalThb)) return null;
-  const items = value.items.flatMap((item) => {
+  const subtotalThb = asString(value.subtotalThb);
+  if (!Array.isArray(value.items) || !subtotalThb) return null;
+  const items: ChatCartItem[] = value.items.flatMap((item) => {
     if (!isRecord(item)) return [];
     const productId = asString(item.productId) ?? "";
     const nameTh = asString(item.nameTh);
@@ -117,9 +161,26 @@ function cartFromUnknown(value: unknown): ChatCartSummary | null {
     const quantity = asNumber(item.quantity);
     const lineTotalThb = asString(item.lineTotalThb);
     if (!nameTh || !nameEn || quantity == null || !lineTotalThb) return [];
-    return [{ productId, nameTh, nameEn, quantity, lineTotalThb }];
+    const sku = asString(item.sku);
+    const unitPriceThb = asString(item.unitPriceThb);
+    const stock = asNumber(item.stock);
+    return [{
+      productId,
+      nameTh,
+      nameEn,
+      quantity,
+      lineTotalThb,
+      ...(sku ? { sku } : {}),
+      ...(unitPriceThb ? { unitPriceThb } : {}),
+      ...(stock != null ? { stock } : {}),
+    }];
   });
-  return { items, subtotalThb: asString(value.subtotalThb) ?? "" };
+  const subtotalThbSatang = asNumber(value.subtotalThbSatang);
+  return {
+    items,
+    subtotalThb,
+    ...(subtotalThbSatang != null ? { subtotalThbSatang } : {}),
+  };
 }
 
 export function toolCaption(part: ToolPartView, locale: "th" | "en" = "th"): string | null {
@@ -143,24 +204,95 @@ export function uniqueToolCaptions(parts: readonly ToolPartView[], locale: "th" 
   return labels;
 }
 
+function recordsFromCatalogPart(part: ToolPartView): ChatProduct[] {
+  const output = part.output;
+  const records: unknown[] = [];
+  if (isRecord(output) && Array.isArray(output.products)) records.push(...output.products);
+  if (isRecord(output) && output.product) records.push(output.product);
+  return records.flatMap((record) => {
+    const product = productFromUnknown(record);
+    return product ? [product] : [];
+  });
+}
+
+function appendUniqueProducts(target: ChatProduct[], incoming: readonly ChatProduct[]) {
+  const indexById = new Map(target.map((p, index) => [p.id, index]));
+  for (const product of incoming) {
+    const existingIndex = indexById.get(product.id);
+    if (existingIndex !== undefined) {
+      target[existingIndex] = mergeChatProduct(target[existingIndex]!, product);
+      continue;
+    }
+    indexById.set(product.id, target.length);
+    target.push(product);
+  }
+}
+
 export function productsFromTools(parts: readonly ToolPartView[]): ChatProduct[] {
   const products: ChatProduct[] = [];
-  const seen = new Set<string>();
   for (const part of parts) {
     if (part.state === "streaming") continue;
     if (!part.name.startsWith("catalog-")) continue;
-    const output = part.output;
-    const records: unknown[] = [];
-    if (isRecord(output) && Array.isArray(output.products)) records.push(...output.products);
-    if (isRecord(output) && output.product) records.push(output.product);
-    for (const record of records) {
-      const product = productFromUnknown(record);
-      if (!product || seen.has(product.id)) continue;
-      seen.add(product.id);
-      products.push(product);
-    }
+    appendUniqueProducts(products, recordsFromCatalogPart(part));
   }
   return products;
+}
+
+const COMPARE_INTENT_PATTERN = /\b(compare|vs\.?|versus|difference|differences|between)\b|เทียบ|เปรียบเทียบ|ต่างกัน|ข้อต่าง/iu;
+
+export function productPresentationFromTools(
+  parts: readonly ToolPartView[],
+  userPrompt?: string,
+): ProductPresentation {
+  const completedCatalog = parts.filter(
+    (part) => part.state !== "streaming" && part.name.startsWith("catalog-"),
+  );
+  if (completedCatalog.length === 0) return { mode: "none", products: [] };
+
+  const allProducts = productsFromTools(completedCatalog);
+  const byId = new Map(allProducts.map((product) => [product.id, product]));
+
+  const compareProducts: ChatProduct[] = [];
+  for (const part of completedCatalog) {
+    if (part.name !== "catalog-compare") continue;
+    if (isRecord(part.output) && part.output.ok === false) continue;
+    appendUniqueProducts(compareProducts, recordsFromCatalogPart(part));
+  }
+
+  if (compareProducts.length >= 2) {
+    return {
+      mode: "compare",
+      products: compareProducts.map((product) => byId.get(product.id) ?? product),
+    };
+  }
+
+  if (allProducts.length === 0) return { mode: "none", products: [] };
+  if (allProducts.length === 1) return { mode: "single", products: allProducts };
+
+  const distinctLookupCalls = completedCatalog.filter(
+    (part) => (part.name === "catalog-get" || part.name === "catalog-search") && recordsFromCatalogPart(part).length > 0,
+  ).length;
+
+  const hasCompareIntent = Boolean(userPrompt && COMPARE_INTENT_PATTERN.test(userPrompt));
+  if (allProducts.length <= 4 && (distinctLookupCalls >= 2 || hasCompareIntent)) {
+    return { mode: "compare", products: allProducts };
+  }
+
+  return { mode: "shortlist", products: allProducts };
+}
+
+export function latestCartStateFromTools(parts: readonly ToolPartView[]): ChatCartSummary | null {
+  let latest: ChatCartSummary | null = null;
+  for (const part of parts) {
+    if (part.state === "streaming") continue;
+    if (part.name.startsWith("cart-")) {
+      const cart = cartFromUnknown(part.output);
+      if (cart) latest = cart;
+    } else if (part.name === "create-order" && isRecord(part.output) && asString(part.output.orderId)) {
+      latest = { items: [], subtotalThb: "฿0.00", subtotalThbSatang: 0 };
+    }
+  }
+  return latest;
 }
 
 export function cartsFromTools(parts: readonly ToolPartView[]): ChatCartSummary[] {

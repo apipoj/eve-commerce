@@ -6,7 +6,14 @@ import { RotateCcw, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ChatMarkdown } from "@/components/shop/chat-markdown";
-import { ChatCartCard, ChatOrderCard, ChatProductCard } from "@/components/shop/chat-cards";
+import {
+  ChatCartCard,
+  ChatCartDock,
+  ChatComparisonCard,
+  ChatOrderCard,
+  ChatProductCard,
+  ChatShortlistCard,
+} from "@/components/shop/chat-cards";
 import { DemoStamp } from "@/components/shop/demo-stamp";
 import { chatErrorCopy } from "@/lib/storefront/error-copy";
 import { cn } from "@/lib/class-names";
@@ -15,9 +22,11 @@ import { mergeClientContext } from "@/lib/chat/language-context";
 import { tr, type Locale } from "@/lib/i18n/locale";
 import {
   cartsFromTools,
+  latestCartStateFromTools,
   ordersFromTools,
-  productsFromTools,
+  productPresentationFromTools,
   uniqueToolCaptions,
+  type ChatCartSummary,
   type ToolPartView,
 } from "@/lib/chat/tool-cards";
 
@@ -53,12 +62,14 @@ function toolPartsOf(parts: readonly { type: string }[]): ToolPartView[] {
 
 export function WebChat({
   className,
+  initialCart,
   liveTurnsEnabled,
   locale,
   modelLine,
   product,
 }: {
   className?: string;
+  initialCart?: ChatCartSummary;
   liveTurnsEnabled: boolean;
   locale: Locale;
   modelLine?: string;
@@ -85,6 +96,8 @@ export function WebChat({
   const [pending, setPending] = useState(false);
   const [contextDismissed, setContextDismissed] = useState(false);
   const [failedSend, setFailedSend] = useState<{ text: string; error: unknown } | null>(null);
+  const [cart, setCart] = useState<ChatCartSummary | undefined>(initialCart);
+  const syncedToolCartKeyRef = useRef<string | null>(null);
   const lastAssistantRef = useRef<HTMLDivElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const busy = pending || status === "busy" || status === "resuming";
@@ -111,6 +124,22 @@ export function WebChat({
       : null;
 
   useEffect(() => {
+    setCart(initialCart);
+  }, [initialCart]);
+
+  useEffect(() => {
+    const allToolParts = messages.flatMap((message) => toolPartsOf(message.parts));
+    const latestToolCart = latestCartStateFromTools(allToolParts);
+    if (!latestToolCart) return;
+    const key = JSON.stringify(latestToolCart);
+    if (syncedToolCartKeyRef.current === key) return;
+    syncedToolCartKeyRef.current = key;
+    setCart(latestToolCart.items.length > 0 ? latestToolCart : undefined);
+    const count = latestToolCart.items.reduce((sum, item) => sum + item.quantity, 0);
+    window.dispatchEvent(new CustomEvent("eve-commerce:cart", { detail: { count } }));
+  }, [messages]);
+
+  useEffect(() => {
     if (messages.length === 0 && !busy) return;
     const lastMessage = messages[messages.length - 1];
     if (!busy && lastMessage && lastMessage.role !== "user" && lastAssistantRef.current) {
@@ -119,6 +148,10 @@ export function WebChat({
     }
     endRef.current?.scrollIntoView({ block: "end" });
   }, [messages, busy]);
+
+  function handleCartChange(nextCart: ChatCartSummary) {
+    setCart(nextCart.items.length > 0 ? nextCart : undefined);
+  }
 
   async function sendText(text: string) {
     if (!text || busy || !liveTurnsEnabled) return;
@@ -193,6 +226,7 @@ export function WebChat({
             disabled={busy}
             onClick={() => {
               setFailedSend(null);
+              syncedToolCartKeyRef.current = null;
               newSession();
             }}
             size="none"
@@ -254,10 +288,12 @@ export function WebChat({
             const text = messageText(message.parts);
             const tools = toolPartsOf(message.parts);
             const captions = uniqueToolCaptions(tools, locale);
-            const products = productsFromTools(tools);
+            const previousUserMessage = [...messages.slice(0, index)].reverse().find((item) => item.role === "user");
+            const userPrompt = previousUserMessage ? messageText(previousUserMessage.parts) : undefined;
+            const presentation = productPresentationFromTools(tools, userPrompt);
             const carts = cartsFromTools(tools);
             const orders = ordersFromTools(tools);
-            if (!text && captions.length === 0 && products.length === 0 && carts.length === 0 && orders.length === 0) {
+            if (!text && captions.length === 0 && presentation.mode === "none" && carts.length === 0 && orders.length === 0) {
               return null;
             }
             const isUser = message.role === "user";
@@ -286,16 +322,37 @@ export function WebChat({
                   ) : null}
                   {text ? <ChatMarkdown locale={locale} text={text} /> : null}
                 </div>
-                {products.length > 0 ? (
-                  <div className="mr-8 grid gap-2">
-                    {products.map((product) => (
-                      <ChatProductCard key={product.id} locale={locale} product={product} />
-                    ))}
+                {presentation.mode === "compare" ? (
+                  <div className="mr-8">
+                    <ChatComparisonCard
+                      cart={cart}
+                      locale={locale}
+                      onCartChange={handleCartChange}
+                      products={presentation.products}
+                    />
+                  </div>
+                ) : presentation.mode === "shortlist" ? (
+                  <div className="mr-8">
+                    <ChatShortlistCard
+                      cart={cart}
+                      locale={locale}
+                      onCartChange={handleCartChange}
+                      products={presentation.products}
+                    />
+                  </div>
+                ) : presentation.mode === "single" && presentation.products[0] ? (
+                  <div className="mr-8">
+                    <ChatProductCard
+                      cart={cart}
+                      locale={locale}
+                      onCartChange={handleCartChange}
+                      product={presentation.products[0]}
+                    />
                   </div>
                 ) : null}
-                {carts.map((cart, cartIndex) => (
+                {carts.map((cartSummary, cartIndex) => (
                   <div className="mr-8" key={`cart-${message.id}-${cartIndex}`}>
-                    <ChatCartCard cart={cart} locale={locale} />
+                    <ChatCartCard cart={cartSummary} locale={locale} />
                   </div>
                 ))}
                 {orders.map((order) => (
@@ -338,6 +395,8 @@ export function WebChat({
           </Button>
         </div>
       ) : null}
+
+      {cart ? <ChatCartDock cart={cart} locale={locale} /> : null}
 
       <form className="shrink-0 border-t-2 border-ink bg-paper px-3 py-2.5 sm:px-4 sm:py-3" onSubmit={onSubmit}>
         <div className="flex items-center gap-2">

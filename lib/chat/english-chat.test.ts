@@ -11,7 +11,12 @@ import { chatErrorCopy } from "../storefront/error-copy.ts";
 import { orderReference } from "../storefront/order-reference.ts";
 import { mergeClientContext, shopperLanguageClientContext } from "./language-context.ts";
 import { shopperProductClientContext } from "./product-context.ts";
-import { uniqueToolCaptions, type ToolPartView } from "./tool-cards.ts";
+import {
+  latestCartStateFromTools,
+  productPresentationFromTools,
+  uniqueToolCaptions,
+  type ToolPartView,
+} from "./tool-cards.ts";
 
 // ECOM-3 plan: chat replies in the page language on every turn, and its links and cards show /en on /en pages.
 function load(path: string, deps: Record<string, unknown>, names: string[]) {
@@ -32,8 +37,9 @@ const markdown = load("../../components/shop/chat-markdown.tsx", {
   "@/lib/i18n/locale": i18n,
 }, ["ChatMarkdown"]);
 const cards = load("../../components/shop/chat-cards.tsx", {
-  "react/jsx-runtime": jsxRuntime, react: { useState: (value: unknown) => [value, () => {}] }, "next/link": { __esModule: true, default: Link },
+  "react/jsx-runtime": jsxRuntime, react: { useRef: (value: unknown) => ({ current: value }), useState: (value: unknown) => [value, () => {}] }, "next/link": { __esModule: true, default: Link },
   "next/navigation": { useRouter: () => ({ refresh: () => {} }) },
+  "lucide-react": { Check: () => null, Minus: () => null, Plus: () => null, ShoppingCart: () => null },
   "@/components/ui/button": { Button: container, buttonVariants: () => "" },
   "@/components/shop/demo-stamp": { DemoStamp: () => null }, "@/components/shop/product-media": { ProductMedia: () => null },
   "@/app/shop/actions": { addProductToCart: async () => ({ ok: true, count: 1 }) },
@@ -41,7 +47,7 @@ const cards = load("../../components/shop/chat-cards.tsx", {
   "@/lib/storefront/error-copy": { cartErrorCopy: () => "" }, "@/lib/storefront/order-reference": { orderReference },
   "@/lib/class-names": { cn: (...values: unknown[]) => values.filter(Boolean).join(" ") },
   "@/lib/i18n/locale": i18n,
-}, ["ChatCartCard", "ChatOrderCard", "ChatProductCard"]);
+}, ["ChatCartCard", "ChatCartDock", "ChatComparisonCard", "ChatOrderCard", "ChatProductCard", "ChatShortlistCard"]);
 const html = (node: ReactNode) => renderToStaticMarkup(node as never);
 
 test("the shopper language context names the page language and tells the agent to reply in it every turn", () => {
@@ -77,14 +83,27 @@ test("English chat has no prompt-language toggle and sends the page language thr
     "lucide-react": { RotateCcw: () => null, X: () => null },
     "@/components/ui/button": { Button }, "@/components/ui/input": { Input: (props: { "aria-label"?: string }) => jsxRuntime.jsx("input", { "aria-label": props["aria-label"] }) },
     "@/components/shop/chat-markdown": { ChatMarkdown: () => null },
-    "@/components/shop/chat-cards": { ChatCartCard: () => null, ChatOrderCard: () => null, ChatProductCard: () => null },
+    "@/components/shop/chat-cards": {
+      ChatCartCard: () => null,
+      ChatCartDock: () => null,
+      ChatComparisonCard: () => null,
+      ChatOrderCard: () => null,
+      ChatProductCard: () => null,
+      ChatShortlistCard: () => null,
+    },
     "@/components/shop/demo-stamp": { DemoStamp: () => null },
     "@/lib/storefront/error-copy": { chatErrorCopy },
     "@/lib/class-names": { cn: (...values: unknown[]) => values.filter(Boolean).join(" ") },
     "@/lib/chat/product-context": { shopperProductClientContext },
     "@/lib/chat/language-context": { mergeClientContext },
     "@/lib/i18n/locale": i18n,
-    "@/lib/chat/tool-cards": { cartsFromTools: () => [], ordersFromTools: () => [], productsFromTools: () => [], uniqueToolCaptions },
+    "@/lib/chat/tool-cards": {
+      cartsFromTools: () => [],
+      latestCartStateFromTools,
+      ordersFromTools: () => [],
+      productPresentationFromTools,
+      uniqueToolCaptions,
+    },
   }, ["WebChat"]);
   const english = html(webChat.WebChat({ locale: "en", liveTurnsEnabled: true }));
   assert.ok(!/>TH<|>EN</.test(english), "the in-chat TH/EN toggle is gone");
@@ -134,4 +153,20 @@ test("English chat cards use English names, labels and /en links", () => {
   assert.ok(!/[\u0E00-\u0E3E\u0E40-\u0E7F]/.test(orderHtml), orderHtml);
   assert.ok(orderHtml.includes('href="/en/pay/tok123"') || orderHtml.includes("/en/pay/tok123"), orderHtml);
   assert.ok(orderHtml.includes("฿398.00"));
+
+  const compared = [
+    { id: "cotton-bath-towel", sku: "HG-001", category: "home", nameTh: "ผ้าขนหนูอาบน้ำฝ้าย", nameEn: "Cotton bath towel", priceThb: "฿199.00", priceThbSatang: 19900, descriptionTh: "ผ้าขนหนูฝ้าย", descriptionEn: "Soft cotton towel.", stock: 42 },
+    { id: "cotton-bed-sheet", sku: "HG-002", category: "home", nameTh: "ผ้าปูที่นอนฝ้าย", nameEn: "Cotton bed sheet", priceThb: "฿690.00", priceThbSatang: 69000, descriptionTh: "ผ้าปูที่นอนฝ้าย", descriptionEn: "Breathable cotton sheet.", stock: 18 },
+  ];
+  const compareHtml = html(cards.ChatComparisonCard({ products: compared, locale: "en", cart }));
+  assert.ok(!/[\u0E00-\u0E3E\u0E40-\u0E7F]/.test(compareHtml), compareHtml);
+  assert.ok(compareHtml.includes("Compare options (2)") && compareHtml.includes("Cotton bath towel") && compareHtml.includes("2 in cart") && compareHtml.includes('href="/en/cart"'));
+
+  const shortlistHtml = html(cards.ChatShortlistCard({ products: compared, locale: "en", cart }));
+  assert.ok(!/[\u0E00-\u0E3E\u0E40-\u0E7F]/.test(shortlistHtml), shortlistHtml);
+  assert.ok(shortlistHtml.includes("Catalog shortlist (2)") && shortlistHtml.includes('href="/en/shop/cotton-bath-towel"'));
+
+  const dockHtml = html(cards.ChatCartDock({ cart, locale: "en" }));
+  assert.ok(!/[\u0E00-\u0E3E\u0E40-\u0E7F]/.test(dockHtml), dockHtml);
+  assert.ok(dockHtml.includes("Cart: 2 items") && dockHtml.includes('href="/en/cart"'));
 });
