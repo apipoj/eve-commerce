@@ -1,10 +1,39 @@
 # Eve Commerce
 
-A Thai/English general-goods store and shopping agent built with [eve](https://eve.dev) for the [eve Builder Challenge](https://eve.dev/challenge).
+![Eve Commerce English storefront: a header with search, cart, and chat links, a hero that reads "30 everyday home goods. Browse the shelves or shop by chat.", department chips, and a product grid with Thai baht prices](docs/images/storefront-en.webp)
 
-This repository is **private**. Do not make it public, deploy it, or post about it without a direct GO from Apipoj Piasak. After a clean full-history gitleaks scan, going public still needs that GO.
+A Thai and English general-goods store with a shopping agent, built with [eve](https://eve.dev) for the [eve Builder Challenge](https://eve.dev/challenge). The catalog is 30 fake household products priced in Thai baht. Buyers can shop the web storefront on their own, or ask the chat agent to search, compare, and order for them. Payments are mock only: placing an order produces a signed, expiring demo payment link, and there are no card fields anywhere.
 
-## Based on the official template
+**Live demo (English)**
+
+- Storefront: <https://eve-commerce-gamma.vercel.app/en/shop>
+- Shopping agent chat: <https://eve-commerce-gamma.vercel.app/en/chat>
+
+Thai is the default language at the plain URLs (`/shop`, `/cart`, `/chat`); English pages live under `/en`. The TH/EN switch in the header moves between the two and remembers the choice for a year.
+
+This repository is private. Do not make it public, deploy it, or post about it without a direct GO from Apipoj Piasak. Even after a clean full-history gitleaks scan, going public needs that GO. Reviewing the live demo is read-only and welcome; publication and challenge submissions stay with the owner.
+
+## Try the buyer flow
+
+All of this works on the live demo with a fresh guest session, no sign-up.
+
+1. Browse the [storefront](https://eve-commerce-gamma.vercel.app/en/shop). Thirty fake products sit in eight departments, all priced in THB, with search and a cart in the header.
+2. Open the [chat](https://eve-commerce-gamma.vercel.app/en/chat) and try a suggested prompt such as "Compare the bath towel and the bed sheet." The agent searches the same catalog and answers with prices, stock, and the practical differences.
+
+   ![Eve Commerce English Web Chat with suggested starter prompts: ask about a product, compare two products, add to the cart, and place a demo order](docs/images/chat-en.webp)
+
+3. Add a product to the cart from a product page, or just ask the agent. The chat and the storefront share one guest cart.
+4. Open the cart, enter a shipping address, and place the order. Stock is reserved and the order returns a signed payment link at `/pay/<token>`.
+5. On the payment page, review the line items and press "Pay (demo)". That button is the only way an order gets marked paid, and the page has no card fields.
+6. Ask the chat for the latest order status. It reads back the amount and the paid state of the same order.
+
+## Owner workflow
+
+The owner runs the store from `/admin`. Sign-in uses a Better Auth session with a database-only owner role, separate from shopper sign-in. The fixed demo owner account appears only when `DEMO_OWNER_ENABLED=true`, and production also requires a `DEMO_OWNER_ACCESS_CODE` of at least 12 characters. Those credentials are private; request demo access from the owner.
+
+The dashboard shows Bangkok-day sales, order statuses, low stock, top products, and recent changes. The owner assistant handles price, stock, copy, fulfil/cancel, and discount changes. Before every write it reads the current values, shows the before and after, and asks for approval. Approvals are bound to the values shown, so a stale approval is rejected. Each accepted change lands in an audited transaction. Discounts stay active until the owner ends them, and the assistant cannot mark orders paid.
+
+## Template provenance and license
 
 Copied from the [Vercel eve Commerce Platform template](https://github.com/vercel/eve/tree/main/apps/templates/eve-commerce-platform-template) into a **new git history**. See [NOTICE](NOTICE) and [LICENSE](LICENSE) (MIT, Copyright (c) 2026 Vercel, Inc.).
 
@@ -32,13 +61,6 @@ Requires Node.js 24, pnpm 12 (see `packageManager` in `package.json`), and Docke
 cp .env.example .env.local
 # Set DATABASE_URL and DATABASE_URL_UNPOOLED to:
 # postgres://postgres:postgres@127.0.0.1:54329/eve_commerce
-# Leave Agentcard, Linq, Kernel, and Blob keys unset.
-# For live Web Chat, set a Captain-approved ANTHROPIC_API_KEY for direct Claude Sonnet 5.5.
-# AI_GATEWAY_API_KEY / Vercel AI Gateway OIDC is the optional fallback.
-# Leave both model keys unset for typecheck, tests, and the /chat shell.
-# Do not reuse a model or gateway key already on this machine.
-# PAYMENT_LINK_SECRET is optional in local development (a documented default is used).
-# Tests generate their own payment-link secret and must not read this value.
 
 pnpm install
 git config core.hooksPath .githooks
@@ -50,49 +72,17 @@ pnpm typecheck
 pnpm dev
 ```
 
-Then open [http://127.0.0.1:3000/shop](http://127.0.0.1:3000/shop). Do not set `EVEY_LOCAL_PHONE_AUTH=1` if the dev server is tunneled or exposed.
+Then open [http://127.0.0.1:3000/shop](http://127.0.0.1:3000/shop). `pnpm db:migrate` applies every migration, including `0003_owner_admin` (owner dashboard) and `0004_english_copy` (English product copy); see [deployment notes](docs/deployment.md) for the production order.
 
-Live Web Chat turns and `pnpm dev:agent` prefer `ANTHROPIC_API_KEY` in `.env.local` for direct Claude Sonnet 5.5. Captain approved the Anthropic path. The fallback is `AI_GATEWAY_API_KEY` or a Vercel deployment with AI Gateway OIDC. Use a Captain-approved key, and do not reuse a model or gateway key already on this machine. Typecheck, tests, and the `/chat` shell work without a key. Live-LLM evals can run when a live provider is configured; cases that call `t.judge()` still need Gateway.
+Optional configuration, all documented in [.env.example](.env.example):
 
-## English storefront
+- `ANTHROPIC_API_KEY` enables live Web Chat turns with Claude Sonnet 5.5, called directly. `AI_GATEWAY_API_KEY` (or Vercel AI Gateway OIDC on a Vercel deployment) is the fallback. Typecheck, tests, and the `/chat` UI shell work without any model key. Use a dedicated key for this project; do not reuse one already serving other work on this machine.
+- `PAYMENT_LINK_SECRET` signs payment links (32+ characters). Local development falls back to a documented default when it is unset, and tests always generate their own secret.
+- `EVEY_LOCAL_PHONE_AUTH=1` allows loopback-only development sign-in without a text message. Never enable it when the dev server is tunneled or exposed.
+- `DEMO_OWNER_ENABLED` and `DEMO_OWNER_ACCESS_CODE` control owner sign-in, as described above.
+- Leave the Agentcard, Linq, Kernel, and Blob keys unset. Those integrations are deferred.
 
-Thai is the default at the plain URLs (`/shop`, `/cart`, `/chat`). English lives under
-`/en` (`/en/shop`, `/en/shop/{id}`, `/en/shop/about`, `/en/cart`, `/en/pay/{token}`,
-`/en/chat`), and `/en` opens `/en/shop`. The header TH/EN switch posts to `/lang`,
-which saves the `eve_lang` cookie for a year and returns to the same page, query and
-token in the other language.
-
-A Thai storefront page load moves to its `/en` twin (307, `Vary: Accept-Language, Cookie`)
-when the saved choice is English, or when there is no saved choice and the browser's top
-language is not Thai. An `/en` link always opens in English. Detection skips prefetches,
-crawlers and agents, requests without `Accept-Language`, `/api/catalog`, `/llms.txt`,
-`/admin` and `/eve`. The shopper chat replies in the language of the page on every turn.
-`/admin` keeps one URL and follows the cookie, then `Accept-Language`. Pages carry
-`hreflang` th, en and x-default (the Thai URL), the sitemap lists 80 entries with
-alternates, and `/api/catalog` has `urlEn` and `categoryNameEn`. Indexing stays off
-unless `INDEXABLE` is set. Run migration `0004_english_copy` before the next deploy so
-the English product copy matches `seed-data.ts` (see `docs/deployment.md`).
-
-## Owner agent
-
-Open `/admin` directly. Owner access uses a Better Auth session and a database-only
-role, independently of shopper phone sign-in. `/admin/sign-in` offers the fixed
-demo owner account when `DEMO_OWNER_ENABLED=true`. Production also requires a
-`DEMO_OWNER_ACCESS_CODE` of at least 12 characters. Set values outside Git.
-
-The dashboard shows Bangkok-day sales, order statuses, low stock, top products
-and recent changes. The owner assistant answers in the admin language (the header switch) and reads current values before
-every write and asks for approval each time. Stale approvals are rejected. Price,
-stock, copy, fulfil/cancel and discount changes are audited transactionally.
-Discounts stay active until the owner ends them. Payments remain mock-only and
-the owner assistant cannot mark orders paid. Shopper tools stay separate.
-
-Apply `0003_owner_admin.sql` before trying the owner experience. See
-[deployment notes](docs/deployment.md#owner-admin-migration-0003) for the migration
-ledger and environment variables. For local recording resets,
-`pnpm db:restore-demo` updates existing seed products and ends their campaigns
-without deleting products, orders or audit history. It accepts loopback Postgres
-only. Never run `pnpm db:seed` on Neon.
+Live Web Chat turns and `pnpm dev:agent` read the model keys from `.env.local`. Live-LLM evals run when a live provider is configured; cases that call `t.judge()` still need Gateway.
 
 ## Scripts
 
@@ -100,23 +90,28 @@ only. Never run `pnpm db:seed` on Neon.
 | --- | --- |
 | `pnpm db:up` / `pnpm db:down` | Start or stop local Postgres |
 | `pnpm db:migrate` | Apply Drizzle migrations |
-| `pnpm db:seed` | Seed about 30 fake general-goods products |
-| `pnpm test` | Unit, catalog, cart, stock, order, and payment-link tests (no live model calls) |
+| `pnpm db:seed` | Seed the 30 fake general-goods products |
+| `pnpm db:restore-demo` | Reset demo products and end their campaigns locally; accepts loopback Postgres only, never run it on Neon |
+| `pnpm test` | Unit tests for catalog, cart, orders, payment links, chat, i18n, auth, admin, storefront, watches, and eval ablation (no live model calls) |
 | `pnpm typecheck` | `next typegen` and `tsc` |
 | `pnpm gitleaks` | Full-history secret scan |
 
-Do not run `pnpm deploy` without Captain's GO.
+Do not run `pnpm deploy` without a direct GO from the owner. This repo auto-deploys main and requires a separate owner GO for releases.
 
-## UI SDK
+## English storefront
 
-Storefront and setup UI use [`@ui-sdk/react`](https://www.npmjs.com/package/@ui-sdk/react) from [vercel-labs/ui](https://github.com/vercel-labs/ui). Install is `pnpm add @ui-sdk/core @ui-sdk/react`. This Next.js app uses the React package, not the vendored `@ui-sdk/web` browser build that the Spark Stand site used.
+English pages live under `/en` (`/en/shop`, `/en/shop/{id}`, `/en/shop/about`, `/en/cart`, `/en/pay/{token}`, `/en/chat`), and `/en` opens `/en/shop`. The header switch posts to `/lang`, which saves the `eve_lang` cookie for a year and returns to the same page, query and token included, in the other language.
 
-## Payments and Web Chat
+A Thai storefront page load moves to its `/en` twin (307, `Vary: Accept-Language, Cookie`) when the saved choice is English, or when there is no saved choice and the browser's top language is not Thai. An `/en` link always opens in English. Detection skips prefetches, crawlers and agents, requests without `Accept-Language`, `/api/catalog`, `/llms.txt`, `/admin` and `/eve`. The shopper chat replies in the language of the page on every turn. `/admin` keeps one URL and follows the cookie, then `Accept-Language`.
 
-- Cart and `create-order` reserve stock and return a signed payment URL. The HMAC secret is `PAYMENT_LINK_SECRET` (32+ characters). Local development can use the documented default; tests must generate their own secret.
-- Open `/pay/<token>` to review a demo order. Only the demo button on that page marks an order paid. There are no card fields.
-- Web Chat at `/chat` uses `useEveAgent` from `eve/react` and `@ui-sdk/react`. The same `eve_commerce_guest` cookie identifies the shopper on the storefront and in chat (`guest-demo` authenticator, demo tenant).
-- Set a Captain-approved `ANTHROPIC_API_KEY` in `.env.local` for direct Claude Sonnet 5.5. It takes priority over Gateway and the shopper's saved model, and settings shows the fixed active model. Alternatively, use `AI_GATEWAY_API_KEY` / Vercel AI Gateway OIDC, with the existing model selector. Do not copy a key already on this machine.
+Pages carry `hreflang` for th, en and x-default (the Thai URL), the sitemap lists 80 entries with alternates, and `/api/catalog` has `urlEn` and `categoryNameEn`. Indexing stays off unless `INDEXABLE` is set.
+
+## Payments and chat internals
+
+- Cart and `create-order` reserve stock and return a payment URL signed with HMAC using `PAYMENT_LINK_SECRET`.
+- Only the demo button on `/pay/<token>` marks an order paid. There are no card fields.
+- Web Chat at `/chat` uses `useEveAgent` from `eve/react` with [`@ui-sdk/react`](https://github.com/vercel-labs/ui) components. The same `eve_commerce_guest` cookie identifies the shopper on the storefront and in chat (guest-demo authenticator, demo tenant).
+- Storefront tools stay separate from owner tools, so a shopper conversation can never touch admin operations.
 
 ## What is deferred
 
