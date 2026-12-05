@@ -93,6 +93,14 @@ test(
       if (!paidStatus.ok) throw new Error("getOrder after pay failed");
       assert.doesNotThrow(() => assertPlainJson(presentOrderStatus(paidStatus.value)));
 
+      await db.update(orders).set({ status: "fulfilled", fulfilledAt: new Date() }).where(eq(orders.id, created.value.orderId));
+      const fulfilledRetry = await checkout.markOrderPaidByToken(decoded);
+      assert.equal(fulfilledRetry.ok, true);
+      if (fulfilledRetry.ok) {
+        assert.equal(fulfilledRetry.value?.status, "fulfilled");
+        assert.equal(fulfilledRetry.value?.paidAt?.getTime(), paidStatus.value.paidAt?.getTime());
+      }
+
       const expiredCheckout = createCheckout(db, {
         now: new Date("2020-01-01T00:00:00.000Z"),
         origin: "http://127.0.0.1:3000",

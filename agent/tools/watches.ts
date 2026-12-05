@@ -1,3 +1,4 @@
+import { isOwnerPrincipal } from "@/lib/admin/identity";
 import { defineDynamic, defineTool } from "eve/tools";
 import { z } from "zod";
 import { scopeFromPrincipal } from "@/agent/lib/principal-scope";
@@ -32,6 +33,7 @@ const createInput = z.discriminatedUnion("kind", [
 ]);
 
 export default defineDynamic((ctx) => {
+  if (isOwnerPrincipal(ctx.session.auth.current ?? ctx.session.auth.initiator)) return null;
   const caller = ctx.session.auth.current;
   if (caller?.principalType !== "user" || caller.authenticator !== "linq-message") return null;
   const threadId = caller.attributes.linqThreadId;

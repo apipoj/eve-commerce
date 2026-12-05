@@ -1,5 +1,6 @@
 import { eveChannel } from "eve/channels/eve";
 import { localDev, placeholderAuth, vercelOidc } from "eve/channels/auth";
+import { authenticateOwner } from "@/lib/admin/owner-authenticator";
 import { DEMO_TENANT, guestIdFromCookieHeader } from "@/lib/auth/guest";
 import { accessScopeForUser, localDeveloperUserId } from "@/lib/auth/scope";
 
@@ -26,6 +27,7 @@ function authenticateGuest(request: Request) {
 
 export default eveChannel({
   auth: [
+    authenticateOwner,
     vercelOidc(),
     async (request) => {
       const local = await authenticateLocalDev(request);

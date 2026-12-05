@@ -11,6 +11,7 @@
   --color-chalk: var(--chalk);
   --color-blueprint: var(--blueprint);
   --color-hivis: var(--hivis);
+  --color-hivis-ink: var(--hivis-ink);
   --color-marker: var(--marker);
   --color-rule: var(--rule);
   --color-rule-light: var(--rule-light);
@@ -51,15 +52,16 @@
   color-scheme: light;
   --ink: #0e0e0e;
   --soot: #2a2a2a;
-  --graphite: #5b5b5b;
+  --graphite: #4f4d48;
   --concrete: #c8c2b5;
   --paper: #efe9dd;
   --chalk: #f8f4ea;
   --blueprint: #1e3a5f;
   --hivis: #ff5a1f;
+  --hivis-ink: #ad3000;
   --marker: #ffb800;
-  --rule: rgb(14 14 14 / 12%);
-  --rule-light: rgb(14 14 14 / 6%);
+  --rule: rgb(14 14 14 / 16%);
+  --rule-light: rgb(14 14 14 / 9%);
 
   --background: var(--paper);
   --foreground: var(--ink);
@@ -74,15 +76,15 @@
   --muted: var(--chalk);
   --muted-foreground: var(--graphite);
   --accent: var(--hivis);
-  --accent-foreground: var(--paper);
+  --accent-foreground: var(--ink);
   --destructive: #9b1c1c;
-  --destructive-border: rgb(155 28 28 / 32%);
+  --destructive-border: rgb(155 28 28 / 38%);
   --destructive-subtle: rgb(155 28 28 / 10%);
-  --success: #1f6b3a;
+  --success: #1b5e32;
   --warning: var(--marker);
   --border: var(--rule);
-  --input: var(--rule);
-  --ring: var(--hivis);
+  --input: rgb(14 14 14 / 32%);
+  --ring: var(--blueprint);
   --radius: 0;
 }
 

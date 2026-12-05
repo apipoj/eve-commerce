@@ -1,34 +1,50 @@
 import Link from "next/link";
+import { CheckoutSteps } from "@/components/shop/checkout-steps";
+import { DemoStamp } from "@/components/shop/demo-stamp";
 import { buttonVariants } from "@/components/ui/button";
+import { getLocale } from "@/lib/i18n/server";
+import { localePath, tr } from "@/lib/i18n/locale";
 import { cn } from "@/lib/class-names";
 
-export const metadata = {
-  title: "Demo payment",
-  description: "Create an order to get a signed mock payment link.",
-};
+export async function generateMetadata() {
+  return {
+    title: "Demo payment",
+    description: "Create an order to get a signed mock payment link.",
+  };
+}
 
-export default function DemoPayIndexPage() {
+export default async function DemoPayIndexPage() {
+  const locale = await getLocale();
   return (
-    <section className="mx-auto max-w-3xl px-4 py-10 sm:px-6 lg:py-16">
-      <div className="mb-10 border-b border-rule pb-4">
-        <div className="label-mono mb-2 text-graphite">FORM 04 · PAYMENT LINK</div>
-        <h1 className="font-display text-[clamp(2.25rem,5vw,4rem)] leading-none font-bold text-ink">
-          ชำระเงิน <span className="font-medium text-graphite italic">/ Pay.</span>
+    <section className="mx-auto max-w-2xl px-3 pt-6 pb-12 sm:px-6 sm:pt-10">
+      <CheckoutSteps current="pay" locale={locale} />
+      <div className="mb-5">
+        <h1 className="font-display text-2xl leading-tight font-bold tracking-tight text-ink sm:text-3xl">
+          {tr(locale, "หน้าชำระเงินทดลอง", "Demo payment page")}
         </h1>
       </div>
-      <div className="border border-rule bg-chalk">
-        <div className="border-b border-rule bg-hivis/10 px-6 py-3">
-          <p className="label-mono text-hivis">DEMO · NO REAL PAYMENT</p>
-        </div>
-        <div className="px-6 py-8">
-          <h2 className="font-display text-2xl font-bold text-ink">ต้องการลิงก์ชำระเงิน</h2>
-          <p className="mt-3 text-graphite">
-            ใส่สินค้าในตะกร้าแล้วสร้างออเดอร์ ระบบจะออกลิงก์ที่เซ็นลายเซ็นและมีวันหมดอายุให้
-            หน้าชำระเงินเป็นแบบทดลองเท่านั้น ไม่มีการรับหมายเลขบัตร
+
+      <div className="border border-ink/30 bg-chalk">
+        <DemoStamp label={tr(locale, "หน้านี้เป็นแบบทดลอง ไม่รับเลขบัตรและไม่ตัดเงินจริง", "This page is a demo. No card numbers, no real charge.")} />
+        <div className="px-4 py-8 sm:px-6">
+          <h2 className="font-display text-xl font-bold text-ink sm:text-2xl">
+            {tr(locale, "ยังไม่มีลิงก์ชำระเงิน", "No payment link yet")}
+          </h2>
+          <p className="mt-2 text-sm leading-relaxed text-soot sm:text-base">
+            {tr(
+              locale,
+              "เพิ่มสินค้าลงตะกร้าแล้วสร้างออเดอร์ทดลอง ระบบจะออกลิงก์ชำระเงินเฉพาะออเดอร์ให้โดยไม่มีการรับหมายเลขบัตร",
+              "Add products to your cart and place a demo order. You get a payment link for that order, and no card number is ever taken.",
+            )}
           </p>
-          <Link className={cn(buttonVariants({ variant: "store", size: "store" }), "mt-6")} href="/cart">
-            ไปที่ตะกร้า →
-          </Link>
+          <div className="mt-6 flex flex-wrap gap-3">
+            <Link className={cn(buttonVariants({ variant: "store", size: "store" }))} href={localePath(locale, "/cart")}>
+              {tr(locale, "ไปที่ตะกร้า", "Go to cart")}
+            </Link>
+            <Link className={cn(buttonVariants({ variant: "store-outline", size: "store" }))} href={localePath(locale, "/shop")}>
+              {tr(locale, "เลือกดูสินค้า", "Browse products")}
+            </Link>
+          </div>
         </div>
       </div>
     </section>

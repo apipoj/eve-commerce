@@ -9,6 +9,8 @@ export type OrderViewRow = {
   totalThbSatang: number;
   createdAt: Date | string;
   paidAt: Date | string | null;
+  fulfilledAt?: Date | string | null;
+  cancelledAt?: Date | string | null;
 };
 
 export type OrderItemViewRow = {
@@ -25,6 +27,11 @@ export function presentOrderListItem(order: OrderViewRow) {
   return {
     orderId: order.id,
     status: order.status,
+    paid: order.status === "paid" || order.status === "fulfilled",
+    shipped: order.status === "fulfilled",
+    payable: order.status === "new",
+    fulfilledAt: toIsoString(order.fulfilledAt),
+    cancelledAt: toIsoString(order.cancelledAt),
     totalThb: formatThb(order.totalThbSatang),
     createdAt: toIsoString(order.createdAt),
     createdAtLocal: formatShopDateTime(order.createdAt),
@@ -40,6 +47,11 @@ export function presentOrderStatus(
   return {
     orderId: order.id,
     status: order.status,
+    paid: order.status === "paid" || order.status === "fulfilled",
+    shipped: order.status === "fulfilled",
+    payable: order.status === "new",
+    fulfilledAt: toIsoString(order.fulfilledAt),
+    cancelledAt: toIsoString(order.cancelledAt),
     totalThb: formatThb(order.totalThbSatang),
     deliveryAddress: order.deliveryAddress,
     createdAt: toIsoString(order.createdAt),

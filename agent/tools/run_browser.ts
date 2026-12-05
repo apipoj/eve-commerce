@@ -1,3 +1,4 @@
+import { isOwnerPrincipal } from "@/lib/admin/identity";
 import { defineDynamic, defineWorkflowTool } from "eve/tools";
 import { z } from "zod";
 import { taskCompletionSchema } from "@/agent/subagents/browser-agent/lib/completion";
@@ -46,4 +47,4 @@ const run_browser = defineWorkflowTool({
   },
 });
 
-export default defineDynamic(() => (env.KERNEL_API_KEY ? { run_browser } : null));
+export default defineDynamic((ctx) => (!isOwnerPrincipal(ctx.session.auth.current ?? ctx.session.auth.initiator) && env.KERNEL_API_KEY ? { run_browser } : null));

@@ -1,12 +1,18 @@
 "use client";
 
 import { useEveAgent } from "eve/react";
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { RotateCcw, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ChatMarkdown } from "@/components/shop/chat-markdown";
 import { ChatCartCard, ChatOrderCard, ChatProductCard } from "@/components/shop/chat-cards";
+import { DemoStamp } from "@/components/shop/demo-stamp";
+import { chatErrorCopy } from "@/lib/storefront/error-copy";
 import { cn } from "@/lib/class-names";
+import { shopperProductClientContext } from "@/lib/chat/product-context";
+import { mergeClientContext } from "@/lib/chat/language-context";
+import { tr, type Locale } from "@/lib/i18n/locale";
 import {
   cartsFromTools,
   ordersFromTools,
@@ -17,24 +23,20 @@ import {
 
 const SUGGESTED_PROMPTS = [
   {
-    th: "มีผ้าขนหนูในแค็ตตาล็อกไหม ราคาเท่าไหร่",
+    th: "มีผ้าขนหนูในแคตตาล็อกไหม ราคาเท่าไหร่",
     en: "Do you have a bath towel, and what is the price?",
-    send: "มีผ้าขนหนูในแค็ตตาล็อกไหม ราคาเท่าไหร่",
   },
   {
     th: "เทียบผ้าขนหนูกับผ้าปูที่นอนให้หน่อย",
     en: "Compare the bath towel and the bed sheet.",
-    send: "เทียบผ้าขนหนูกับผ้าปูที่นอนให้หน่อย",
   },
   {
     th: "ใส่ผ้าขนหนูอาบน้ำฝ้ายในตะกร้าหนึ่งผืน",
     en: "Add one cotton bath towel to my cart.",
-    send: "ใส่ผ้าขนหนูอาบน้ำฝ้ายในตะกร้าหนึ่งผืน",
   },
   {
-    th: "สร้างออเดอร์ทดลอง แล้วขอลิงก์ชำระเงิน",
-    en: "Place a demo order and send the pay link.",
-    send: "สร้างออเดอร์ทดลอง ส่งที่ 123 Sukhumvit Road, Khlong Toei, Bangkok 10110 แล้วขอลิงก์ชำระเงิน",
+    th: "สร้างออเดอร์ทดลอง ส่งที่ 123 ถนนสุขุมวิท กรุงเทพฯ 10110 แล้วขอลิงก์ชำระเงิน",
+    en: "Place a demo order to 123 Sukhumvit Rd, Bangkok 10110 and send the payment link.",
   },
 ] as const;
 
@@ -52,22 +54,69 @@ function toolPartsOf(parts: readonly { type: string }[]): ToolPartView[] {
 export function WebChat({
   className,
   liveTurnsEnabled,
+  locale,
   modelLine,
-  setupNote,
+  product,
 }: {
   className?: string;
   liveTurnsEnabled: boolean;
+  locale: Locale;
   modelLine?: string;
-  setupNote?: ReactNode;
+  product?: { id: string; th: string; en: string };
 }) {
-  const { error, messages, newSession, send, status } = useEveAgent({ prewarm: false });
+  const productContextRef = useRef(product);
+  const contextDismissedRef = useRef(false);
+  const { error, messages, newSession, resume, send, status } = useEveAgent({
+    prewarm: false,
+    prepareSend: (input) => {
+      const viewed = contextDismissedRef.current ? undefined : productContextRef.current;
+      return {
+        ...input,
+        // The page language rides on every turn, so the reply language never depends on what was typed.
+        clientContext: mergeClientContext(
+          input.clientContext,
+          locale,
+          viewed ? shopperProductClientContext({ id: viewed.id, nameTh: viewed.th, nameEn: viewed.en }) : undefined,
+        ),
+      };
+    },
+  });
   const [draft, setDraft] = useState("");
   const [pending, setPending] = useState(false);
+  const [contextDismissed, setContextDismissed] = useState(false);
+  const [failedSend, setFailedSend] = useState<{ text: string; error: unknown } | null>(null);
+  const lastAssistantRef = useRef<HTMLDivElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const busy = pending || status === "busy" || status === "resuming";
 
+  const context = contextDismissed ? undefined : product;
+  useEffect(() => {
+    productContextRef.current = context;
+    contextDismissedRef.current = contextDismissed;
+  }, [context, contextDismissed]);
+  const language = locale;
+  const prompts: string[] = SUGGESTED_PROMPTS.map((prompt) => prompt[language]);
+  if (context) {
+    prompts[0] = language === "th"
+      ? `ขอราคาและจำนวนคงเหลือของ${context.th}`
+      : `What is the price and stock for ${context.en}?`;
+    prompts[1] = language === "th"
+      ? `เทียบ${context.th}กับสินค้าที่คล้ายกันให้หน่อย`
+      : `Compare ${context.en} with a similar product.`;
+  }
+  const errorMessage = !liveTurnsEnabled
+    ? chatErrorCopy("unconfigured", locale)
+    : failedSend || error
+      ? chatErrorCopy(failedSend ? failedSend.error : error, locale)
+      : null;
+
   useEffect(() => {
     if (messages.length === 0 && !busy) return;
+    const lastMessage = messages[messages.length - 1];
+    if (!busy && lastMessage && lastMessage.role !== "user" && lastAssistantRef.current) {
+      lastAssistantRef.current.scrollIntoView({ block: "start" });
+      return;
+    }
     endRef.current?.scrollIntoView({ block: "end" });
   }, [messages, busy]);
 
@@ -75,8 +124,11 @@ export function WebChat({
     if (!text || busy || !liveTurnsEnabled) return;
     setDraft("");
     setPending(true);
+    setFailedSend(null);
     try {
       await send(text);
+    } catch (error) {
+      setFailedSend({ text, error });
     } finally {
       setPending(false);
     }
@@ -87,10 +139,27 @@ export function WebChat({
     await sendText(draft.trim());
   }
 
+  async function retryChat() {
+    if (!liveTurnsEnabled) {
+      window.location.reload();
+    } else if (failedSend) {
+      await sendText(failedSend.text);
+    } else {
+      setPending(true);
+      try {
+        await resume();
+      } catch {
+        // The session reports resume failures through its error state.
+      } finally {
+        setPending(false);
+      }
+    }
+  }
+
   return (
     <div
       className={cn(
-        "desk-grid relative flex min-h-0 flex-1 flex-col overflow-hidden border border-rule",
+        "desk-grid relative flex min-h-0 flex-1 flex-col overflow-hidden border border-ink/25",
         className,
       )}
     >
@@ -99,58 +168,92 @@ export function WebChat({
       <span aria-hidden className="desk-crop-mark desk-crop-bl" />
       <span aria-hidden className="desk-crop-mark desk-crop-br" />
 
-      <div className="flex shrink-0 items-center justify-between gap-3 border-b border-rule bg-paper px-3 py-2.5 sm:px-4">
-        <p className="label-mono flex items-center gap-2 text-graphite">
-          <span className="inline-block size-1.5 bg-hivis" />
-          <span>THREAD · LIVE</span>
-          {modelLine ? <span className="hidden text-graphite md:inline">· {modelLine}</span> : null}
-        </p>
+      <div className="flex min-h-12 shrink-0 items-center justify-between gap-2 border-b border-ink/20 bg-paper px-3 py-1.5 sm:px-4 sm:py-2">
+        <div className="flex min-w-0 items-center gap-2">
+          <h1 className="font-display truncate text-base leading-tight font-bold tracking-tight text-ink sm:text-xl">
+            {tr(locale, "แชทเว็บ", "Web chat")}
+          </h1>
+          <DemoStamp
+            compact
+            label={tr(locale, "ทดลองสั่งซื้อเท่านั้น", "Demo orders only")}
+            shortLabel={tr(locale, "ทดลอง", "Demo")}
+          />
+          <span className="hidden truncate text-sm text-soot md:inline">
+            {tr(locale, "ผู้ช่วยร้านค้า", "Shop assistant")}
+          </span>
+          {modelLine ? (
+            <span className="hidden truncate font-mono text-xs text-graphite lg:inline">
+              ({modelLine})
+            </span>
+          ) : null}
+        </div>
         {messages.length > 0 ? (
           <Button
-            onClick={() => newSession()}
+            className="h-11 min-h-11 shrink-0 gap-1.5 rounded-none px-2.5 font-sans text-sm font-medium text-soot hover:bg-chalk hover:text-ink"
+            disabled={busy}
+            onClick={() => {
+              setFailedSend(null);
+              newSession();
+            }}
             size="none"
             type="button"
             variant="plain"
-            className="label-mono h-11 px-2 text-graphite hover:text-hivis"
           >
-            เริ่มใหม่
+            <RotateCcw aria-hidden className="size-4" />
+            <span>{tr(locale, "เริ่มใหม่", "Start over")}</span>
           </Button>
         ) : null}
       </div>
 
-      {setupNote}
-
-      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-3 py-4 sm:px-5">
+      <div
+        aria-label={tr(locale, "ประวัติการสนทนา", "Conversation history")}
+        aria-relevant="additions text"
+        className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-3 py-4 sm:px-5"
+        role="log"
+      >
+        {context ? (
+          <div className="flex shrink-0 items-center justify-between gap-2 self-start border border-ink/30 bg-chalk pl-3 text-sm">
+            <span className="font-semibold text-ink" lang={language}>{context[language]}</span>
+            <Button
+              aria-label={tr(locale, "เอาสินค้าออกจากคำถามแนะนำ", "Remove the product from suggested questions")}
+              className="size-11 border-0"
+              onClick={() => setContextDismissed(true)}
+              size="none"
+              type="button"
+              variant="store-outline"
+            >
+              <X aria-hidden className="size-4" />
+            </Button>
+          </div>
+        ) : null}
         {messages.length === 0 ? (
-          <div>
-            <p className="label-mono mb-2 text-hivis">EMPTY SHEET</p>
-            <h2 className="font-display text-2xl leading-tight font-bold text-ink">เริ่มจากคำถามสั้นๆ</h2>
-            <p className="mt-2 max-w-xl text-base leading-relaxed text-graphite">
-              พิมพ์ภาษาไทยหรืออังกฤษได้ ถามสินค้า ใส่ตะกร้า หรือสร้างออเดอร์ทดลองได้จากแชทนี้
-            </p>
+          <div className="sm:my-auto">
+            <h2 className="font-display text-xl leading-snug font-bold text-ink sm:text-2xl">
+              {tr(locale, "เริ่มจากคำถามสั้นๆ", "Start with a short question")}
+            </h2>
             <ul className="mt-3 grid gap-2 sm:grid-cols-2">
-              {SUGGESTED_PROMPTS.map((prompt) => (
-                <li key={prompt.th}>
+              {prompts.map((prompt) => (
+                <li className="flex" key={prompt}>
                   <Button
-                    className="w-full"
+                    className="h-full w-full items-start justify-start"
                     disabled={!liveTurnsEnabled || busy}
-                    onClick={() => void sendText(prompt.send)}
+                    lang={language}
+                    onClick={() => void sendText(prompt)}
                     size="prompt"
                     type="button"
                     variant="store-prompt"
                   >
-                    <span className="block text-ink">{prompt.th}</span>
-                    <span className="block text-sm text-graphite">{prompt.en}</span>
+                    {prompt}
                   </Button>
                 </li>
               ))}
             </ul>
           </div>
         ) : (
-          messages.map((message) => {
+          messages.map((message, index) => {
             const text = messageText(message.parts);
             const tools = toolPartsOf(message.parts);
-            const captions = uniqueToolCaptions(tools);
+            const captions = uniqueToolCaptions(tools, locale);
             const products = productsFromTools(tools);
             const carts = cartsFromTools(tools);
             const orders = ordersFromTools(tools);
@@ -158,36 +261,46 @@ export function WebChat({
               return null;
             }
             const isUser = message.role === "user";
+            const isLatestAssistant = !isUser && index === messages.length - 1;
+
             return (
-              <div className={cn("flex max-w-2xl flex-col gap-1.5", isUser && "ml-auto w-full")} key={message.id}>
-                <p className={cn("label-mono text-graphite", isUser && "text-right")}>{isUser ? "YOU" : "SHOP"}</p>
+              <div
+                className={cn("flex max-w-2xl flex-col gap-1.5", isUser && "ml-auto w-full")}
+                key={message.id}
+                ref={isLatestAssistant ? lastAssistantRef : undefined}
+              >
+                <p className={cn("store-label text-graphite", isUser && "text-right")}>
+                  {isUser ? tr(locale, "คุณ", "You") : tr(locale, "ร้านค้า", "Store")}
+                </p>
                 <div
                   className={cn(
                     isUser
-                      ? "ml-8 bg-ink px-4 py-3 text-paper"
-                      : "mr-8 border border-rule border-l-4 border-l-hivis bg-paper px-4 py-3 text-ink",
+                      ? "ml-8 bg-blueprint px-4 py-3 text-paper"
+                      : "mr-8 border border-ink/20 border-t-2 border-t-ink bg-paper px-4 py-3 text-ink",
                   )}
                 >
                   {captions.length > 0 ? (
-                    <p className="label-mono mb-2 text-graphite">{captions.join(" · ")}</p>
+                    <p className="mb-2 inline-block border border-ink/20 bg-chalk px-2 py-0.5 text-sm font-medium text-soot">
+                      {captions.join(" · ")}
+                    </p>
                   ) : null}
-                  {text ? <ChatMarkdown text={text} /> : null}
+                  {text ? <ChatMarkdown locale={locale} text={text} /> : null}
                 </div>
                 {products.length > 0 ? (
                   <div className="mr-8 grid gap-2">
                     {products.map((product) => (
-                      <ChatProductCard key={product.id} product={product} />
+                      <ChatProductCard key={product.id} locale={locale} product={product} />
                     ))}
                   </div>
                 ) : null}
-                {carts.map((cart, index) => (
-                  <div className="mr-8" key={`cart-${message.id}-${index}`}>
-                    <ChatCartCard cart={cart} />
+                {carts.map((cart, cartIndex) => (
+                  <div className="mr-8" key={`cart-${message.id}-${cartIndex}`}>
+                    <ChatCartCard cart={cart} locale={locale} />
                   </div>
                 ))}
                 {orders.map((order) => (
                   <div className="mr-8" key={order.orderId}>
-                    <ChatOrderCard order={order} />
+                    <ChatOrderCard locale={locale} order={order} />
                   </div>
                 ))}
               </div>
@@ -195,47 +308,57 @@ export function WebChat({
           })
         )}
         {busy ? (
-          <div className="flex max-w-2xl flex-col gap-1.5" aria-live="polite">
-            <p className="label-mono text-graphite">SHOP</p>
-            <div className="mr-8 flex items-center gap-3 border border-rule border-l-4 border-l-hivis bg-paper px-4 py-3">
-              <span className="flex items-center gap-1">
+          <div className="flex max-w-2xl flex-col gap-1.5" role="status">
+            <p className="store-label text-graphite">{tr(locale, "ร้านค้า", "Store")}</p>
+            <div className="mr-8 flex items-center gap-3 border border-ink/20 border-t-2 border-t-ink bg-paper px-4 py-3">
+              <span aria-hidden className="flex items-center gap-1">
                 <span className="chat-dot" />
                 <span className="chat-dot" />
                 <span className="chat-dot" />
               </span>
-              <span className="label-mono text-graphite">กำลังพิมพ์</span>
+              <span className="text-sm font-medium text-soot">{tr(locale, "กำลังพิมพ์...", "Typing...")}</span>
             </div>
           </div>
         ) : null}
         <div ref={endRef} />
       </div>
 
-      {error ? (
-        <p className="border-t border-rule bg-paper px-4 py-3 text-sm text-hivis" role="alert">
-          {error.message}
-        </p>
+      {errorMessage ? (
+        <div className="flex shrink-0 items-center justify-between gap-2 border-t border-destructive bg-destructive-subtle px-3 py-2 text-sm text-destructive">
+          <p role="alert">{errorMessage}</p>
+          <Button
+            className="shrink-0 px-2"
+            disabled={busy}
+            onClick={() => void retryChat()}
+            size="store"
+            type="button"
+            variant="store-outline"
+          >
+            {failedSend ? tr(locale, "ส่งอีกครั้ง", "Send again") : tr(locale, "เชื่อมต่ออีกครั้ง", "Reconnect")}
+          </Button>
+        </div>
       ) : null}
 
-      <form className="shrink-0 border-t-2 border-ink bg-paper px-3 py-3 sm:px-4" onSubmit={onSubmit}>
-        <div className="mb-1 flex items-baseline justify-between gap-3">
-          <p className="label-mono text-graphite">MESSAGE</p>
-          <p className="label-mono hidden text-graphite sm:block">TH / EN</p>
-        </div>
-        <div className="flex items-end gap-2">
+      <form className="shrink-0 border-t-2 border-ink bg-paper px-3 py-2.5 sm:px-4 sm:py-3" onSubmit={onSubmit}>
+        <div className="flex items-center gap-2">
           <Input
+            // Recorder selector (PRODUCT.md): the label stays "Message" on Thai and English pages.
             aria-label="Message"
-            className="h-12 min-h-11 flex-1 rounded-none border-0 border-b-2 border-ink bg-transparent px-1 shadow-none focus-visible:border-hivis focus-visible:ring-0"
-            disabled={!liveTurnsEnabled || busy}
+            className="h-11 min-h-11 flex-1 rounded-none border border-ink bg-chalk px-3 text-base text-ink shadow-none placeholder:text-graphite placeholder:opacity-100 focus-visible:border-blueprint focus-visible:ring-0 md:text-sm dark:bg-chalk dark:disabled:bg-paper"
+            disabled={!liveTurnsEnabled}
             onChange={(event) => setDraft(event.target.value)}
-            placeholder={
-              liveTurnsEnabled
-                ? "พิมพ์ภาษาไทยหรืออังกฤษ / Type in Thai or English"
-                : "ยังตั้งค่าโมเดลไม่ครบ จึงส่งข้อความไม่ได้"
-            }
+            placeholder={tr(locale, "พิมพ์ข้อความ", "Type a message")}
+            readOnly={busy}
             value={draft}
           />
-          <Button disabled={!liveTurnsEnabled || busy || draft.trim().length === 0} size="store" type="submit" variant="store">
-            ส่ง / Send
+          <Button
+            className="shrink-0 px-3 sm:px-5 disabled:border-dashed disabled:border-ink/45 disabled:bg-chalk disabled:text-graphite disabled:opacity-100"
+            disabled={!liveTurnsEnabled || busy || draft.trim().length === 0}
+            size="store"
+            type="submit"
+            variant="store"
+          >
+            {tr(locale, "ส่ง / Send", "Send")}
           </Button>
         </div>
       </form>

@@ -3,9 +3,11 @@ import { betterAuth } from "better-auth";
 import { APIError, createAuthMiddleware } from "better-auth/api";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { and, eq, like } from "drizzle-orm";
+import { authAdapterUser } from "@/lib/auth/adapter-user";
+import { demoOwnerPlugin } from "@/lib/auth/demo-owner";
 import { phoneNumber } from "better-auth/plugins/phone-number";
 import { db } from "@/lib/db";
-import { account, session, user, verification } from "@/lib/db/schema";
+import { account, session, verification } from "@/lib/db/schema";
 import { betterAuthBaseURL } from "@/lib/environment/origin";
 import { env, isLoopbackHostname, localPhoneAuthBypassEnabled } from "@/lib/environment/env";
 import { getInstallationSecrets } from "@/lib/auth/installation-secrets";
@@ -47,9 +49,9 @@ async function initializeAuth() {
     baseURL: betterAuthBaseURL(),
     database: drizzleAdapter(db, {
       provider: "pg",
-      schema: { account, session, user, verification },
+      schema: { account, session, user: authAdapterUser, verification },
     }),
-    // Users sign in only with a phone number verified over iMessage.
+    // Shoppers use verified phones; the gated demo owner plugin needs no phone.
     disabledPaths: [
       "/change-email",
       "/request-password-reset",
@@ -85,6 +87,7 @@ async function initializeAuth() {
       }),
     },
     plugins: [
+      demoOwnerPlugin(),
       phoneNumber({
         allowedAttempts: 3,
         expiresIn: PHONE_CODE_EXPIRES_IN_SECONDS,

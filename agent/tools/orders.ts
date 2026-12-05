@@ -1,3 +1,4 @@
+import { isOwnerPrincipal } from "@/lib/admin/identity";
 import { defineDynamic, defineTool } from "eve/tools";
 import { z } from "zod";
 import { shopperIdFromContext } from "@/agent/lib/shopper";
@@ -67,9 +68,12 @@ const list_my_orders = defineTool({
   },
 });
 
-export default defineDynamic(() => ({
-  "create-order": create_order,
-  "get-payment-link": get_payment_link,
-  "get-order-status": get_order_status,
-  "list-my-orders": list_my_orders,
-}));
+export default defineDynamic((ctx) => {
+  if (isOwnerPrincipal(ctx.session.auth.current ?? ctx.session.auth.initiator)) return null;
+  return {
+    "create-order": create_order,
+    "get-payment-link": get_payment_link,
+    "get-order-status": get_order_status,
+    "list-my-orders": list_my_orders,
+  };
+});

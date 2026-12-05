@@ -1,19 +1,26 @@
 import { relations } from "drizzle-orm";
 import { boolean, index, integer, pgTable, text, timestamp } from "drizzle-orm/pg-core";
 
+export function authUserFields() {
+  return {
+    id: text("id").primaryKey(),
+    name: text("name").notNull(),
+    email: text("email").notNull().unique(),
+    emailVerified: boolean("emailVerified").default(false).notNull(),
+    image: text("image"),
+    createdAt: timestamp("createdAt", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updatedAt", { withTimezone: true })
+      .defaultNow()
+      .$onUpdate(() => new Date())
+      .notNull(),
+    phoneNumber: text("phoneNumber").unique(),
+    phoneNumberVerified: boolean("phoneNumberVerified"),
+  };
+}
+
 export const user = pgTable("auth_user", {
-  id: text("id").primaryKey(),
-  name: text("name").notNull(),
-  email: text("email").notNull().unique(),
-  emailVerified: boolean("emailVerified").default(false).notNull(),
-  image: text("image"),
-  createdAt: timestamp("createdAt", { withTimezone: true }).defaultNow().notNull(),
-  updatedAt: timestamp("updatedAt", { withTimezone: true })
-    .defaultNow()
-    .$onUpdate(() => new Date())
-    .notNull(),
-  phoneNumber: text("phoneNumber").unique(),
-  phoneNumberVerified: boolean("phoneNumberVerified"),
+  ...authUserFields(),
+  role: text("role").notNull().default("shopper"),
 });
 
 export const session = pgTable(

@@ -54,6 +54,46 @@ Then open [http://127.0.0.1:3000/shop](http://127.0.0.1:3000/shop). Do not set `
 
 Live Web Chat turns and `pnpm dev:agent` prefer `ANTHROPIC_API_KEY` in `.env.local` for direct Claude Sonnet 5.5. Captain approved the Anthropic path. The fallback is `AI_GATEWAY_API_KEY` or a Vercel deployment with AI Gateway OIDC. Use a Captain-approved key, and do not reuse a model or gateway key already on this machine. Typecheck, tests, and the `/chat` shell work without a key. Live-LLM evals can run when a live provider is configured; cases that call `t.judge()` still need Gateway.
 
+## English storefront
+
+Thai is the default at the plain URLs (`/shop`, `/cart`, `/chat`). English lives under
+`/en` (`/en/shop`, `/en/shop/{id}`, `/en/shop/about`, `/en/cart`, `/en/pay/{token}`,
+`/en/chat`), and `/en` opens `/en/shop`. The header TH/EN switch posts to `/lang`,
+which saves the `eve_lang` cookie for a year and returns to the same page, query and
+token in the other language.
+
+A Thai storefront page load moves to its `/en` twin (307, `Vary: Accept-Language, Cookie`)
+when the saved choice is English, or when there is no saved choice and the browser's top
+language is not Thai. An `/en` link always opens in English. Detection skips prefetches,
+crawlers and agents, requests without `Accept-Language`, `/api/catalog`, `/llms.txt`,
+`/admin` and `/eve`. The shopper chat replies in the language of the page on every turn.
+`/admin` keeps one URL and follows the cookie, then `Accept-Language`. Pages carry
+`hreflang` th, en and x-default (the Thai URL), the sitemap lists 80 entries with
+alternates, and `/api/catalog` has `urlEn` and `categoryNameEn`. Indexing stays off
+unless `INDEXABLE` is set. Run migration `0004_english_copy` before the next deploy so
+the English product copy matches `seed-data.ts` (see `docs/deployment.md`).
+
+## Owner agent
+
+Open `/admin` directly. Owner access uses a Better Auth session and a database-only
+role, independently of shopper phone sign-in. `/admin/sign-in` offers the fixed
+demo owner account when `DEMO_OWNER_ENABLED=true`. Production also requires a
+`DEMO_OWNER_ACCESS_CODE` of at least 12 characters. Set values outside Git.
+
+The dashboard shows Bangkok-day sales, order statuses, low stock, top products
+and recent changes. The owner assistant answers in the admin language (the header switch) and reads current values before
+every write and asks for approval each time. Stale approvals are rejected. Price,
+stock, copy, fulfil/cancel and discount changes are audited transactionally.
+Discounts stay active until the owner ends them. Payments remain mock-only and
+the owner assistant cannot mark orders paid. Shopper tools stay separate.
+
+Apply `0003_owner_admin.sql` before trying the owner experience. See
+[deployment notes](docs/deployment.md#owner-admin-migration-0003) for the migration
+ledger and environment variables. For local recording resets,
+`pnpm db:restore-demo` updates existing seed products and ends their campaigns
+without deleting products, orders or audit history. It accepts loopback Postgres
+only. Never run `pnpm db:seed` on Neon.
+
 ## Scripts
 
 | Script | Purpose |

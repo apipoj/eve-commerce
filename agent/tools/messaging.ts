@@ -1,3 +1,4 @@
+import { isOwnerPrincipal } from "@/lib/admin/identity";
 import { defineDynamic, defineTool, toolOutput } from "eve/tools";
 import { defineState } from "eve/context";
 import { z } from "zod";
@@ -131,6 +132,7 @@ function defineShareContact() {
 }
 
 export default defineDynamic((context) => {
+  if (isOwnerPrincipal(context.session.auth.current ?? context.session.auth.initiator)) return null;
   // Web Chat renders assistant text and first-party tool cards. Native
   // delivery tools are consumed only by the Linq channel's event handler.
   if (context.channel.kind !== "channel:linq") return null;

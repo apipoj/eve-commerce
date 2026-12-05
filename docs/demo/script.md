@@ -31,7 +31,7 @@ Catalog cues (from the seeded fake products):
 
 ### 0:00 to 0:12. Open on the store
 
-On screen: `/shop`, scroll the catalog once so Thai names, English names, and THB prices are visible.
+On screen: `/shop`, scroll the catalog once so Thai names and THB prices are visible. For the English take, open `/en/shop` (or press EN in the header) and use the English page for the English prompts; the chat replies in the page language.
 
 Voiceover (English):
 Eve Commerce is a Thai and English general-goods store with a shopping agent, built with eve for the eve Builder Challenge. The catalog is fake. Payments are mock only.
@@ -51,10 +51,10 @@ Voiceover (Thai, one line):
 On screen: type and send, then wait for the reply and tools to settle.
 
 Prompt 1 (Thai):
-ช่วยค้นผ้าขนหนูอาบน้ำฝ้ายกับผ้าปูที่นอนฝ้ายในแค็ตตาล็อกของร้าน แล้วเทียบราคา สต็อก และจุดต่างให้หน่อย
+ช่วยค้นผ้าขนหนูอาบน้ำฝ้ายกับผ้าปูที่นอนฝ้ายในแคตตาล็อกของร้าน แล้วเทียบราคา สต็อก และจุดต่างให้หน่อย
 
 Voiceover (Thai):
-ขอให้เอเจนต์ค้นของในแค็ตตาล็อกของร้าน แล้วเทียบผ้าขนหนูอาบน้ำฝ้ายกับผ้าปูที่นอนฝ้าย ให้เห็นราคา สต็อก และจุดต่าง
+ขอให้เอเจนต์ค้นของในแคตตาล็อกของร้าน แล้วเทียบผ้าขนหนูอาบน้ำฝ้ายกับผ้าปูที่นอนฝ้าย ให้เห็นราคา สต็อก และจุดต่าง
 
 Expect a compare of the ฿199 towel and the ฿690 sheet. If the agent asks which to buy, answer in the next prompt.
 
@@ -94,7 +94,7 @@ Prompt 4 (English):
 In English, compare the stainless kettle 1.5 L and the glass food container from this catalog. Then confirm the paid status of my latest order.
 
 Voiceover (English):
-Same shopper, now in English. The agent compares two kitchen products, then confirms the towel order is already marked paid.
+Same shopper, now on the English page (press EN in the header, then open chat). The agent compares two kitchen products, then confirms the towel order is already marked paid.
 
 Expect a compare of the ฿459 kettle and the ฿159 container, plus a paid status for the ฿199 towel order. Do not add the kettle unless you have time for a second mock checkout in a later take.
 

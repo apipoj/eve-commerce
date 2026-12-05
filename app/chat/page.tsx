@@ -1,45 +1,41 @@
+import { getProductById } from "@/lib/catalog/store";
 import { WebChat } from "@/components/shop/web-chat";
 import { getOrSetGuestId } from "@/lib/auth/guest";
 import { anthropicDirectConfigured, liveGatewayConfigured } from "@/lib/environment/gateway";
+import { getLocale } from "@/lib/i18n/server";
 
-export const metadata = {
-  title: "Chat",
-  description: "Thai and English Web Chat for the first-party catalog shopping agent.",
-};
+export async function generateMetadata() {
+  return {
+    title: "Chat",
+    description: "Thai and English Web Chat for the first-party catalog shopping agent.",
+  };
+}
 
-export default async function ChatPage() {
+export default async function ChatPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ product?: string | string[] }>;
+}) {
+  const { product: productId } = await searchParams;
+  const locale = await getLocale();
+  const product = typeof productId === "string" ? await getProductById(productId) : undefined;
   await getOrSetGuestId();
   const liveTurnsEnabled = liveGatewayConfigured();
 
   return (
-    <section className="mx-auto flex h-[calc(100dvh-var(--shop-chrome-height))] min-h-0 w-full max-w-5xl flex-col px-4 pt-3 pb-3 sm:px-6">
-      <div className="mb-3 flex shrink-0 items-end justify-between gap-4">
-        <div>
-          <p className="label-mono mb-1 text-hivis">DESK · WEB CHAT · TH</p>
-          <h1 className="font-display text-[clamp(1.75rem,3.5vw,2.5rem)] leading-tight font-bold text-ink">
-            แชทเว็บ{" "}
-            <span className="font-medium text-graphite italic">ถามแค็ตตาล็อก</span>
-            <span className="text-hivis">.</span>
-          </h1>
-        </div>
-        <p className="label-mono hidden shrink-0 text-graphite sm:block">READ / WRITE · DEMO PAY ONLY</p>
-      </div>
-
+    <section className="mx-auto flex h-[calc(100dvh-var(--shop-chrome-height))] min-h-0 w-full max-w-5xl flex-col px-3 pt-2 pb-2.5 sm:px-6 sm:pt-3 sm:pb-3">
       <WebChat
         className="min-h-0 flex-1"
+        key={product?.id}
         liveTurnsEnabled={liveTurnsEnabled}
+        locale={locale}
+        product={product ? { id: product.id, th: product.nameTh, en: product.nameEn } : undefined}
         modelLine={
-          liveTurnsEnabled && anthropicDirectConfigured() ? "Claude Sonnet 5.5" : liveTurnsEnabled ? "AI Gateway" : undefined
-        }
-        setupNote={
-          liveTurnsEnabled ? null : (
-            <div className="shrink-0 border-b border-rule bg-chalk px-4 py-3">
-              <p className="label-mono mb-1 text-hivis">MODEL NOT CONFIGURED</p>
-              <p className="text-sm leading-relaxed text-ink">
-                แชทเปลือกพร้อมแล้ว แต่ยังเริ่มบทสนทนาจริงไม่ได้ จนกว่าจะตั้งค่าโมเดลสำหรับแชทนี้
-              </p>
-            </div>
-          )
+          liveTurnsEnabled && anthropicDirectConfigured()
+            ? "Claude Sonnet 5.5"
+            : liveTurnsEnabled
+              ? "AI Gateway"
+              : undefined
         }
       />
     </section>

@@ -1,3 +1,4 @@
+import { isOwnerPrincipal } from "@/lib/admin/identity";
 import { defineDynamic, defineTool } from "eve/tools";
 import { z } from "zod";
 import { compareProducts } from "@/lib/catalog/compare";
@@ -79,8 +80,11 @@ export const catalog_get = defineTool({
   },
 });
 
-export default defineDynamic(() => ({
-  "catalog-search": catalog_search,
-  "catalog-compare": catalog_compare,
-  "catalog-get": catalog_get,
-}));
+export default defineDynamic((ctx) => {
+  if (isOwnerPrincipal(ctx.session.auth.current ?? ctx.session.auth.initiator)) return null;
+  return {
+    "catalog-search": catalog_search,
+    "catalog-compare": catalog_compare,
+    "catalog-get": catalog_get,
+  };
+});

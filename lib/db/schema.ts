@@ -8,3 +8,4 @@ export * from "./schema/shoppers";
 export * from "./schema/workstreams";
 export * from "./schema/catalog";
 export * from "./schema/commerce";
+export * from "./schema/admin";

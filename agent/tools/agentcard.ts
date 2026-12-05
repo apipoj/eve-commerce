@@ -1,3 +1,4 @@
+import { isOwnerPrincipal } from "@/lib/admin/identity";
 import {
   buyTool,
   buyToolDefinition,
@@ -361,7 +362,8 @@ function httpsUrl(value: string | null | undefined) {
   return new URL(value).protocol === "https:" ? value : null;
 }
 
-export default defineDynamic(() => {
+export default defineDynamic((ctx) => {
+  if (isOwnerPrincipal(ctx.session.auth.current ?? ctx.session.auth.initiator)) return null;
   if (!env.AGENTCARD_CLIENT_ID || !env.AGENTCARD_CLIENT_SECRET) return null;
   return { "agentcard-buy": defineAgentcardBuy() };
 });

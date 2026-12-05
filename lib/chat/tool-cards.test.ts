@@ -60,7 +60,7 @@ test("extracts unique catalog products and compact Thai tool captions", () => {
   const products = productsFromTools(parts);
   assert.equal(products.length, 2);
   assert.equal(products[0]?.id, "cotton-bath-towel");
-  assert.deepEqual(uniqueToolCaptions(parts), ["ค้นแค็ตตาล็อก", "ดูสินค้า", "กำลังค้นแค็ตตาล็อก"]);
+  assert.deepEqual(uniqueToolCaptions(parts), ["ค้นแคตตาล็อก", "ดูสินค้า", "กำลังค้นแคตตาล็อก"]);
 });
 
 test("extracts cart summaries and payment-link order cards", () => {

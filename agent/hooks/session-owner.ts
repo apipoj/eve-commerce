@@ -1,3 +1,4 @@
+import { isOwnerPrincipal } from "@/lib/admin/identity";
 import { delivery } from "eve/events";
 import { defineHook, type HookContext } from "eve/hooks";
 import { scopeFromPrincipal } from "@/agent/lib/principal-scope";
@@ -28,6 +29,6 @@ export default defineHook({
 
 async function claimOwnedSession(ctx: HookContext, deliveredAt?: Date) {
   const initiator = ctx.session.auth.initiator;
-  if (!initiator) return;
+  if (!initiator || isOwnerPrincipal(initiator)) return;
   await claimSession(scopeFromPrincipal(initiator), ctx.session.id, deliveredAt);
 }
