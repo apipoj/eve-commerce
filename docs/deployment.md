@@ -107,9 +107,11 @@ ORDER BY created_at, id;
 ```
 
 For a hand-applied upgrade, start a transaction, execute the complete contents of
-`migrations/postgres/0003_owner_admin.sql`, then run the following exact ledger
+`migrations/postgres/0003_owner_admin.sql` and then the complete contents of
+`migrations/postgres/0004_english_copy.sql`, then run the following exact ledger
 repair in the same transaction and commit. It inserts missing entries for 0000
-to 0003. Hashes are SHA-256 of the exact migration file bytes; `created_at` is the
+to 0004, so both files must have run before it. If you leave 0004 out, delete its
+VALUES row (the last one) from the repair too. Hashes are SHA-256 of the exact migration file bytes; `created_at` is the
 journal `when`, not the execution time. If an existing row at one of these
 timestamps has a different hash, investigate before continuing.
 
@@ -120,7 +122,8 @@ FROM (VALUES
   ('688efb980644e3e13d5a1752ad5aee9a208be6c26fb8aa0d86d4508ce4f2ccb4', 1795115801399::bigint),
   ('51615f2b87040020e2d99e3961dbe43fd1d830dd146b7afdd8ff6f3a523e59dc', 1764023400000::bigint),
   ('c03678e9efd8cec5b535fa0acf7c52411d01f6bfd430198e4ec8991ddb0ec493', 1795562425430::bigint),
-  ('b25761e2226f95c1125b611058a8c0cf797b718d1c62fe59cde2fb396d596328', 1796358000000::bigint)
+  ('b25761e2226f95c1125b611058a8c0cf797b718d1c62fe59cde2fb396d596328', 1796358000000::bigint),
+  ('d20a6908d37dbe806b241e4b2f53a22526909b6b407b0223db32db20a5803091', 1796444400000::bigint)
 ) AS expected(hash, created_at)
 WHERE NOT EXISTS (
   SELECT 1 FROM drizzle.__drizzle_migrations AS existing
@@ -128,11 +131,21 @@ WHERE NOT EXISTS (
 );
 ```
 
-Verify the four hash/timestamp pairs with the SELECT above. Alternatively,
+Verify the five hash/timestamp pairs with the SELECT above. Alternatively,
 repair only the already-applied 0000 through 0002 entries (use the first three
-VALUES rows), then run the approved migration step to apply 0003 and record its
-ledger row before deploying this code. `pnpm db:migrate` uses `DATABASE_URL_UNPOOLED`; previews
+VALUES rows), then run the approved migration step to apply 0003 and 0004 and record their
+ledger rows before deploying this code. `pnpm db:migrate` uses `DATABASE_URL_UNPOOLED`; previews
 skip migrations during builds. Never point a preview at the production DB.
+
+## English product copy migration 0004
+
+`0004_english_copy.sql` rewrites `products.name_en` and `products.description_en` for the
+30 demo products so the English storefront under `/en` reads naturally. It is data only
+and safe to apply again. Each statement matches the original seed text, so a name or
+description the owner edited in the admin is left alone. Apply it, with its ledger row
+above, before the next production deploy: production builds run `pnpm db:migrate`, and
+until it is applied the English pages still work and show the older, plainer copy.
+Never run `pnpm db:seed` on Neon to get this copy.
 
 ตรวจหลังใช้ migration / After applying 0003, smoke check the updated app against
 that database: **GET /api/catalog returns 200 with count 30**. Confirm both the

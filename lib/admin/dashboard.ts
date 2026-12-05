@@ -51,7 +51,7 @@ export function createDashboard<T extends Record<string, unknown>>(db: NodePgDat
     const now = new Date();
     const [sales, low, topProducts, recentActions] = await Promise.all([
       salesSummary("today", now), lowStock(),
-      db.select({ productId: orderItems.productId, nameTh: sql<string>`max(${orderItems.nameTh})`, quantity: sum(orderItems.quantity) }).from(orderItems)
+      db.select({ productId: orderItems.productId, nameTh: sql<string>`max(${orderItems.nameTh})`, nameEn: sql<string>`max(${orderItems.nameEn})`, quantity: sum(orderItems.quantity) }).from(orderItems)
         .innerJoin(orders, eq(orderItems.orderId, orders.id))
         .where(and(inArray(orders.status, ["paid", "fulfilled"]), gte(orders.paidAt, salesWindow("30d", now)), lte(orders.paidAt, now)))
         .groupBy(orderItems.productId).orderBy(desc(sum(orderItems.quantity))).limit(5),

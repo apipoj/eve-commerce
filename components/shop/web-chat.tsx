@@ -11,6 +11,8 @@ import { DemoStamp } from "@/components/shop/demo-stamp";
 import { chatErrorCopy } from "@/lib/storefront/error-copy";
 import { cn } from "@/lib/class-names";
 import { shopperProductClientContext } from "@/lib/chat/product-context";
+import { mergeClientContext } from "@/lib/chat/language-context";
+import { tr, type Locale } from "@/lib/i18n/locale";
 import {
   cartsFromTools,
   ordersFromTools,
@@ -38,8 +40,6 @@ const SUGGESTED_PROMPTS = [
   },
 ] as const;
 
-type PromptLanguage = keyof (typeof SUGGESTED_PROMPTS)[number];
-
 function messageText(parts: readonly { type: string; text?: string }[]) {
   return parts
     .flatMap((part) => (part.type === "text" && part.text ? [part.text] : []))
@@ -54,13 +54,15 @@ function toolPartsOf(parts: readonly { type: string }[]): ToolPartView[] {
 export function WebChat({
   className,
   liveTurnsEnabled,
+  locale,
   modelLine,
   product,
 }: {
   className?: string;
   liveTurnsEnabled: boolean;
+  locale: Locale;
   modelLine?: string;
-  product?: { id: string } & Record<PromptLanguage, string>;
+  product?: { id: string; th: string; en: string };
 }) {
   const productContextRef = useRef(product);
   const contextDismissedRef = useRef(false);
@@ -70,20 +72,17 @@ export function WebChat({
       const viewed = contextDismissedRef.current ? undefined : productContextRef.current;
       return {
         ...input,
-        clientContext: viewed
-          ? {
-              ...(typeof input.clientContext === "object" && input.clientContext && !Array.isArray(input.clientContext)
-                ? input.clientContext
-                : {}),
-              ...shopperProductClientContext({ id: viewed.id, nameTh: viewed.th, nameEn: viewed.en }),
-            }
-          : input.clientContext,
+        // The page language rides on every turn, so the reply language never depends on what was typed.
+        clientContext: mergeClientContext(
+          input.clientContext,
+          locale,
+          viewed ? shopperProductClientContext({ id: viewed.id, nameTh: viewed.th, nameEn: viewed.en }) : undefined,
+        ),
       };
     },
   });
   const [draft, setDraft] = useState("");
   const [pending, setPending] = useState(false);
-  const [language, setLanguage] = useState<PromptLanguage>("th");
   const [contextDismissed, setContextDismissed] = useState(false);
   const [failedSend, setFailedSend] = useState<{ text: string; error: unknown } | null>(null);
   const lastAssistantRef = useRef<HTMLDivElement>(null);
@@ -95,6 +94,7 @@ export function WebChat({
     productContextRef.current = context;
     contextDismissedRef.current = contextDismissed;
   }, [context, contextDismissed]);
+  const language = locale;
   const prompts: string[] = SUGGESTED_PROMPTS.map((prompt) => prompt[language]);
   if (context) {
     prompts[0] = language === "th"
@@ -105,9 +105,9 @@ export function WebChat({
       : `Compare ${context.en} with a similar product.`;
   }
   const errorMessage = !liveTurnsEnabled
-    ? chatErrorCopy("unconfigured")
+    ? chatErrorCopy("unconfigured", locale)
     : failedSend || error
-      ? chatErrorCopy(failedSend ? failedSend.error : error)
+      ? chatErrorCopy(failedSend ? failedSend.error : error, locale)
       : null;
 
   useEffect(() => {
@@ -171,11 +171,15 @@ export function WebChat({
       <div className="flex min-h-12 shrink-0 items-center justify-between gap-2 border-b border-ink/20 bg-paper px-3 py-1.5 sm:px-4 sm:py-2">
         <div className="flex min-w-0 items-center gap-2">
           <h1 className="font-display truncate text-base leading-tight font-bold tracking-tight text-ink sm:text-xl">
-            แชทเว็บ
+            {tr(locale, "แชทเว็บ", "Web chat")}
           </h1>
-          <DemoStamp compact label="ทดลองสั่งซื้อเท่านั้น" shortLabel="ทดลอง" />
+          <DemoStamp
+            compact
+            label={tr(locale, "ทดลองสั่งซื้อเท่านั้น", "Demo orders only")}
+            shortLabel={tr(locale, "ทดลอง", "Demo")}
+          />
           <span className="hidden truncate text-sm text-soot md:inline">
-            ผู้ช่วยร้านค้า
+            {tr(locale, "ผู้ช่วยร้านค้า", "Shop assistant")}
           </span>
           {modelLine ? (
             <span className="hidden truncate font-mono text-xs text-graphite lg:inline">
@@ -196,29 +200,13 @@ export function WebChat({
             variant="plain"
           >
             <RotateCcw aria-hidden className="size-4" />
-            <span>เริ่มใหม่</span>
+            <span>{tr(locale, "เริ่มใหม่", "Start over")}</span>
           </Button>
-        ) : (
-          <div aria-label="ภาษาคำถามแนะนำ" className="flex shrink-0" role="group">
-            {(["th", "en"] as const).map((option) => (
-              <Button
-                aria-pressed={language === option}
-                className="min-w-11 px-2"
-                key={option}
-                onClick={() => setLanguage(option)}
-                size="store"
-                type="button"
-                variant={language === option ? "store" : "store-outline"}
-              >
-                {option.toUpperCase()}
-              </Button>
-            ))}
-          </div>
-        )}
+        ) : null}
       </div>
 
       <div
-        aria-label="ประวัติการสนทนา"
+        aria-label={tr(locale, "ประวัติการสนทนา", "Conversation history")}
         aria-relevant="additions text"
         className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-3 py-4 sm:px-5"
         role="log"
@@ -227,7 +215,7 @@ export function WebChat({
           <div className="flex shrink-0 items-center justify-between gap-2 self-start border border-ink/30 bg-chalk pl-3 text-sm">
             <span className="font-semibold text-ink" lang={language}>{context[language]}</span>
             <Button
-              aria-label="เอาสินค้าออกจากคำถามแนะนำ"
+              aria-label={tr(locale, "เอาสินค้าออกจากคำถามแนะนำ", "Remove the product from suggested questions")}
               className="size-11 border-0"
               onClick={() => setContextDismissed(true)}
               size="none"
@@ -241,7 +229,7 @@ export function WebChat({
         {messages.length === 0 ? (
           <div className="sm:my-auto">
             <h2 className="font-display text-xl leading-snug font-bold text-ink sm:text-2xl">
-              เริ่มจากคำถามสั้นๆ
+              {tr(locale, "เริ่มจากคำถามสั้นๆ", "Start with a short question")}
             </h2>
             <ul className="mt-3 grid gap-2 sm:grid-cols-2">
               {prompts.map((prompt) => (
@@ -265,7 +253,7 @@ export function WebChat({
           messages.map((message, index) => {
             const text = messageText(message.parts);
             const tools = toolPartsOf(message.parts);
-            const captions = uniqueToolCaptions(tools);
+            const captions = uniqueToolCaptions(tools, locale);
             const products = productsFromTools(tools);
             const carts = cartsFromTools(tools);
             const orders = ordersFromTools(tools);
@@ -282,7 +270,7 @@ export function WebChat({
                 ref={isLatestAssistant ? lastAssistantRef : undefined}
               >
                 <p className={cn("store-label text-graphite", isUser && "text-right")}>
-                  {isUser ? "คุณ" : "ร้านค้า"}
+                  {isUser ? tr(locale, "คุณ", "You") : tr(locale, "ร้านค้า", "Store")}
                 </p>
                 <div
                   className={cn(
@@ -296,23 +284,23 @@ export function WebChat({
                       {captions.join(" · ")}
                     </p>
                   ) : null}
-                  {text ? <ChatMarkdown text={text} /> : null}
+                  {text ? <ChatMarkdown locale={locale} text={text} /> : null}
                 </div>
                 {products.length > 0 ? (
                   <div className="mr-8 grid gap-2">
                     {products.map((product) => (
-                      <ChatProductCard key={product.id} product={product} />
+                      <ChatProductCard key={product.id} locale={locale} product={product} />
                     ))}
                   </div>
                 ) : null}
                 {carts.map((cart, cartIndex) => (
                   <div className="mr-8" key={`cart-${message.id}-${cartIndex}`}>
-                    <ChatCartCard cart={cart} />
+                    <ChatCartCard cart={cart} locale={locale} />
                   </div>
                 ))}
                 {orders.map((order) => (
                   <div className="mr-8" key={order.orderId}>
-                    <ChatOrderCard order={order} />
+                    <ChatOrderCard locale={locale} order={order} />
                   </div>
                 ))}
               </div>
@@ -321,14 +309,14 @@ export function WebChat({
         )}
         {busy ? (
           <div className="flex max-w-2xl flex-col gap-1.5" role="status">
-            <p className="store-label text-graphite">ร้านค้า</p>
+            <p className="store-label text-graphite">{tr(locale, "ร้านค้า", "Store")}</p>
             <div className="mr-8 flex items-center gap-3 border border-ink/20 border-t-2 border-t-ink bg-paper px-4 py-3">
               <span aria-hidden className="flex items-center gap-1">
                 <span className="chat-dot" />
                 <span className="chat-dot" />
                 <span className="chat-dot" />
               </span>
-              <span className="text-sm font-medium text-soot">กำลังพิมพ์...</span>
+              <span className="text-sm font-medium text-soot">{tr(locale, "กำลังพิมพ์...", "Typing...")}</span>
             </div>
           </div>
         ) : null}
@@ -346,7 +334,7 @@ export function WebChat({
             type="button"
             variant="store-outline"
           >
-            {failedSend ? "ส่งอีกครั้ง" : "เชื่อมต่ออีกครั้ง"}
+            {failedSend ? tr(locale, "ส่งอีกครั้ง", "Send again") : tr(locale, "เชื่อมต่ออีกครั้ง", "Reconnect")}
           </Button>
         </div>
       ) : null}
@@ -354,11 +342,12 @@ export function WebChat({
       <form className="shrink-0 border-t-2 border-ink bg-paper px-3 py-2.5 sm:px-4 sm:py-3" onSubmit={onSubmit}>
         <div className="flex items-center gap-2">
           <Input
+            // Recorder selector (PRODUCT.md): the label stays "Message" on Thai and English pages.
             aria-label="Message"
             className="h-11 min-h-11 flex-1 rounded-none border border-ink bg-chalk px-3 text-base text-ink shadow-none placeholder:text-graphite placeholder:opacity-100 focus-visible:border-blueprint focus-visible:ring-0 md:text-sm dark:bg-chalk dark:disabled:bg-paper"
             disabled={!liveTurnsEnabled}
             onChange={(event) => setDraft(event.target.value)}
-            placeholder="พิมพ์ข้อความ"
+            placeholder={tr(locale, "พิมพ์ข้อความ", "Type a message")}
             readOnly={busy}
             value={draft}
           />
@@ -369,7 +358,7 @@ export function WebChat({
             type="submit"
             variant="store"
           >
-            ส่ง / Send
+            {tr(locale, "ส่ง / Send", "Send")}
           </Button>
         </div>
       </form>

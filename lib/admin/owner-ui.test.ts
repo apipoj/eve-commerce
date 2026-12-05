@@ -8,9 +8,11 @@ import { Children, isValidElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { z } from "zod";
 import { auditChangeSummary, auditTargetLabel } from "./audit-copy.ts";
-import { ownerToolLabels } from "./approval-copy.ts";
+import { ownerToolLabel, ownerToolLabels } from "./approval-copy.ts";
+import { ownerLanguageClientContext } from "../chat/language-context.ts";
+import { tr } from "../i18n/locale.ts";
 import { formatThb } from "../catalog/money.ts";
-import { formatShopDateTimeTh } from "../commerce/shop-time.ts";
+import { formatShopDateTimeFor } from "../commerce/shop-time.ts";
 
 function source(path: string) {
   return ts.transpileModule(readFileSync(new URL(path, import.meta.url), "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX } }).outputText;
@@ -49,9 +51,10 @@ test("recent actions display their target and reserve success colour for applied
     "@/lib/admin/dashboard": { createDashboard: () => ({ overview: async () => ({ sales: { revenueThb: 0, paidCount: 0, averageOrderThb: 0, ordersByStatus: {} }, lowStock: [], topProducts: [], recentActions }) }) },
     "@/lib/admin/authz": { requirePageOwner: async () => ({ userId: "owner" }) },
     "@/lib/db": { db: {} }, "@/lib/catalog/money": { formatThb },
-    "@/lib/commerce/shop-time": { formatShopDateTimeTh },
+    "@/lib/commerce/shop-time": { formatShopDateTimeFor },
+    "@/lib/i18n/locale": { tr }, "@/lib/i18n/server": { getLocale: async () => "th" },
     "@/lib/environment/gateway": { liveGatewayConfigured: () => false },
-    "@/lib/admin/approval-copy": { ownerToolLabels }, "@/lib/admin/audit-copy": { auditChangeSummary, auditTargetLabel },
+    "@/lib/admin/approval-copy": { ownerToolLabel, ownerToolLabels }, "@/lib/admin/audit-copy": { auditChangeSummary, auditTargetLabel },
   });
   const html = renderToStaticMarkup(await exports.default!());
   const rows = html.split("<li ").slice(1);
@@ -64,11 +67,11 @@ test("recent actions display their target and reserve success colour for applied
   });
 });
 
-test("TH/EN toggle sends language context with messages and approvals without changing visible text", async () => {
+test("owner chat has no TH/EN toggle and sends the admin page language with every message and approval", async () => {
   const states: unknown[] = [];
   let cursor = 0;
-  const calls: Array<{ text: unknown; options: { clientContext: string; }; }> = [];
-  const approvals: Array<{ answers: unknown; options: { clientContext: string; }; }> = [];
+  const calls: Array<{ text: unknown; options: { clientContext: { pageLanguage: string; languageInstruction: string; }; }; }> = [];
+  const approvals: Array<{ answers: unknown; options: { clientContext: { pageLanguage: string; languageInstruction: string; }; }; }> = [];
   const Button = container;
   const exports: { Chat?: (props: unknown) => ReactNode; } = {};
   run(`${source("../../components/admin/owner-chat.tsx")}\nexports.Chat = OwnerChatSession;`, exports, {
@@ -81,7 +84,7 @@ test("TH/EN toggle sends language context with messages and approvals without ch
       },
       useEffect: () => {}, useRef: () => ({ current: null }),
     },
-    "eve/react": { useEveAgent: () => ({ status: "idle", messages: [], view: {}, send: async (text: unknown, options: { clientContext: string; }) => { calls.push({ text, options }); }, respond: async (answers: unknown, options: { clientContext: string; }) => { approvals.push({ answers, options }); } }) },
+    "eve/react": { useEveAgent: () => ({ status: "idle", messages: [], view: {}, send: async (text: unknown, options: never) => { calls.push({ text, options }); }, respond: async (answers: unknown, options: never) => { approvals.push({ answers, options }); } }) },
     "eve/events": { interactions: () => [{ interactionId: "question", status: "open", request: { kind: "question", prompt: "ยืนยันหรือไม่", options: [{ id: "yes", label: "ใช่" }] } }] },
     "next/navigation": { useRouter: () => ({ refresh: () => {} }) }, zod: { z },
     "@/components/ui/button": { Button }, "@/components/ui/input": { Input: container },
@@ -89,6 +92,7 @@ test("TH/EN toggle sends language context with messages and approvals without ch
     "@/components/shop/chat-markdown": { ChatMarkdown: container },
     "./approval-card": { OwnerApprovalCard: container }, "./sign-out": { OWNER_CHAT_STORAGE_PREFIX: "owner:" },
     "@/lib/class-names": { cn: (...values: string[]) => values.join(" ") },
+    "@/lib/chat/language-context": { ownerLanguageClientContext },
   });
   type Clickable = { children?: ReactNode; onClick?: () => unknown; };
   function buttons(node: ReactNode): Clickable[] {
@@ -100,16 +104,22 @@ test("TH/EN toggle sends language context with messages and approvals without ch
     });
     return found;
   }
-  function render() { cursor = 0; return buttons(exports.Chat!({ storageKey: "test-owner", liveTurnsEnabled: true })); }
-  for (const [lang, prompt, context] of [["TH", "สินค้าตัวไหนใกล้หมด", "Reply in Thai."], ["EN", "Which products are low in stock?", "Reply in English."]] as const) {
-    render().find((b) => b.children === lang)!.onClick!();
-    await render().find((b) => b.children === prompt)!.onClick!();
+  function render(locale: "th" | "en") { cursor = 0; return buttons(exports.Chat!({ storageKey: "test-owner", liveTurnsEnabled: true, locale })); }
+  for (const [locale, prompt, answer, instruction] of [
+    ["th", "สินค้าตัวไหนใกล้หมด", "ใช่", /ตอบเป็นภาษาไทยทุกครั้ง/],
+    ["en", "Which products are low in stock?", "ใช่", /Reply in English on every turn/],
+  ] as const) {
+    const all = render(locale).map((b) => b.children);
+    assert.ok(!all.includes("TH") && !all.includes("EN"), "the chat header must not offer its own language toggle");
+    await render(locale).find((b) => b.children === prompt)!.onClick!();
     await new Promise<void>((resolve) => setImmediate(resolve));
-    await render().find((b) => b.children === "ใช่")!.onClick!();
+    await render(locale).find((b) => b.children === answer)!.onClick!();
     await new Promise<void>((resolve) => setImmediate(resolve));
     assert.equal(calls.at(-1)!.text, prompt);
-    assert.ok(calls.at(-1)!.options.clientContext.includes(context));
-    assert.ok(approvals.at(-1)!.options.clientContext.includes(context));
+    for (const context of [calls.at(-1)!.options.clientContext, approvals.at(-1)!.options.clientContext]) {
+      assert.equal(context.pageLanguage, locale);
+      assert.match(context.languageInstruction, instruction);
+    }
   }
 });
 
@@ -124,4 +134,40 @@ test("auditChangeSummary shows price, stock and order status changes", () => {
   );
   assert.equal(auditChangeSummary({ before: { status: "paid" }, after: { status: "fulfilled" } }), "จาก ชำระแล้ว เป็น จัดส่งแล้ว (ทดลอง)");
   assert.equal(auditChangeSummary({ before: {}, after: {} }), null);
+});
+
+test("English admin copy names products, orders and changes in English", () => {
+  const product = { nameTh: "ผ้าฝ้าย", nameEn: "Cotton towel" };
+  const action = { targetType: "product", targetId: "cotton", before: product, input: {} };
+  assert.equal(auditTargetLabel(action, "en"), "Cotton towel");
+  assert.equal(auditTargetLabel({ ...action, targetType: "order", targetId: "ord_123456", before: {} }, "en"), "Order ORD-123456");
+  const full = {
+    id: "cotton-bath-towel", nameTh: "ผ้าขนหนูอาบน้ำฝ้าย", nameEn: "Cotton bath towel",
+    descriptionTh: "ผืน", descriptionEn: "Towel", priceThb: 199, compareAtPriceThb: null, stock: 42,
+  };
+  assert.equal(
+    auditChangeSummary({ before: full, after: { ...full, priceThb: 179 } }, "en"),
+    `Cotton bath towel: price ${formatThb(19900)} to ${formatThb(17900)}`,
+  );
+  assert.equal(auditChangeSummary({ before: { status: "paid" }, after: { status: "fulfilled" } }, "en"), "From Paid to Fulfilled (demo)");
+  assert.equal(ownerToolLabel("owner-set-price", "en"), "Change price");
+  assert.equal(ownerToolLabel("owner-set-price", "th"), "เปลี่ยนราคา");
+});
+
+test("admin error screen follows the admin language, with no Thai on the English screen", () => {
+  const exports: { default?: (props: { reset: () => void }) => ReactNode; } = {};
+  let current: "th" | "en" = "th";
+  run(source("../../app/admin/(owner)/error.tsx"), exports, {
+    "react/jsx-runtime": jsxRuntime,
+    "@/components/ui/button": { Button: container },
+    "@/components/admin/admin-locale": { useAdminLocale: () => current },
+    "@/lib/i18n/locale": { tr },
+  });
+  current = "en";
+  const english = renderToStaticMarkup(exports.default!({ reset: () => {} }));
+  assert.ok(english.includes("Store data is unavailable") && english.includes("Try again"));
+  assert.ok(!/[฀-฾เ-๿]/.test(english), english);
+  current = "th";
+  const thai = renderToStaticMarkup(exports.default!({ reset: () => {} }));
+  assert.ok(thai.includes("อ่านข้อมูลร้านไม่ได้") && thai.includes("ลองอีกครั้ง"));
 });

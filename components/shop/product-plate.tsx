@@ -2,6 +2,7 @@ import { categoryBandColor, categoryIcon } from "@/components/shop/category-icon
 import { categoryCopy } from "@/lib/catalog/category-copy";
 import type { CatalogCategory } from "@/lib/catalog/seed-data";
 import { departmentCode } from "@/lib/storefront/plate-facts";
+import { tr, type Locale } from "@/lib/i18n/locale";
 import { cn } from "@/lib/class-names";
 
 function PlateCrops() {
@@ -27,8 +28,10 @@ export function ProductPlate({
   label,
   variant = "card",
   className,
+  locale = "th",
 }: {
   category: CatalogCategory;
+  locale?: Locale;
   sku?: string;
   spec?: string;
   /** Accessible name. Without it the plate is decorative (the card heading names the item). */
@@ -101,7 +104,9 @@ export function ProductPlate({
             {displaySku}
           </p>
           <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-blueprint/30 pt-3">
-            <span className="text-sm text-soot">แผ่นแบบสินค้า {copy.nameTh}</span>
+            <span className="text-sm text-soot">
+              {tr(locale, `แผ่นแบบสินค้า ${copy.nameTh}`, `Product plate, ${copy.nameEn}`)}
+            </span>
             <span className="font-mono text-xs text-graphite">SPEC SHEET / DEMO</span>
           </div>
         </div>

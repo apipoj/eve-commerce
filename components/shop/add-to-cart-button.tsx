@@ -6,13 +6,17 @@ import { useRouter } from "next/navigation";
 import { Check, Minus, Plus, ShoppingCart } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { addProductToCart } from "@/app/shop/actions";
+import { localePath, tr, type Locale } from "@/lib/i18n/locale";
+
 
 export function AddToCartButton({
   productId,
+  locale,
   stock = 1,
   disabled = false,
 }: {
   productId: string;
+  locale: Locale;
   stock?: number;
   disabled?: boolean;
 }) {
@@ -28,7 +32,7 @@ export function AddToCartButton({
         {!disabled ? (
           <div className="flex items-center justify-between gap-3 sm:justify-start">
             <span className="store-label text-soot" id="pdp-qty-label">
-              จำนวน
+              {tr(locale, "จำนวน", "Quantity")}
             </span>
             <div
               aria-labelledby="pdp-qty-label"
@@ -36,7 +40,7 @@ export function AddToCartButton({
               role="group"
             >
               <Button
-                aria-label="ลดจำนวน"
+                aria-label={tr(locale, "ลดจำนวน", "Decrease quantity")}
                 className="size-11 px-0"
                 disabled={pending || quantity <= 1}
                 onClick={() => setQuantity((q) => Math.max(1, q - 1))}
@@ -50,7 +54,7 @@ export function AddToCartButton({
                 {quantity}
               </span>
               <Button
-                aria-label="เพิ่มจำนวน"
+                aria-label={tr(locale, "เพิ่มจำนวน", "Increase quantity")}
                 className="size-11 px-0"
                 disabled={pending || quantity >= maxQty}
                 onClick={() => setQuantity((q) => Math.min(maxQty, q + 1))}
@@ -73,7 +77,7 @@ export function AddToCartButton({
             const result = await addProductToCart(productId, quantity);
             setPending(false);
             if (result.ok) {
-              setStatus({ ok: true, text: `ใส่ตะกร้าแล้ว (${quantity} ชิ้น)` });
+              setStatus({ ok: true, text: tr(locale, `ใส่ตะกร้าแล้ว (${quantity} ชิ้น)`, `Added to cart (${quantity})`) });
               window.dispatchEvent(new CustomEvent("eve-commerce:cart", { detail: { count: result.count } }));
               router.refresh();
             } else {
@@ -85,7 +89,11 @@ export function AddToCartButton({
           variant="store"
         >
           <ShoppingCart aria-hidden className="size-4" />
-          <span>{pending ? "กำลังใส่ตะกร้า..." : disabled ? "หมดสต็อก" : "เพิ่มลงตะกร้า"}</span>
+          <span>{pending
+              ? tr(locale, "กำลังใส่ตะกร้า...", "Adding to cart...")
+              : disabled
+                ? tr(locale, "หมดสต็อก", "Out of stock")
+                : tr(locale, "เพิ่มลงตะกร้า", "Add to cart")}</span>
         </Button>
       </div>
 
@@ -99,9 +107,9 @@ export function AddToCartButton({
             {status.ok ? (
               <Link
                 className="inline-flex min-h-11 items-center font-semibold text-hivis-ink underline underline-offset-4 hover:text-ink"
-                href="/cart"
+                href={localePath(locale, "/cart")}
               >
-                ดูตะกร้า
+                {tr(locale, "ดูตะกร้า", "View cart")}
               </Link>
             ) : null}
           </div>

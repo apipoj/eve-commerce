@@ -51,6 +51,21 @@ const TOOL_LABELS: Record<string, string> = {
   "list-my-orders": "รายการออเดอร์",
 };
 
+// [finished, in progress]
+const TOOL_LABELS_EN: Record<string, [string, string]> = {
+  "catalog-search": ["Searched the catalog", "Searching the catalog"],
+  "catalog-get": ["Viewed a product", "Viewing a product"],
+  "catalog-compare": ["Compared products", "Comparing products"],
+  "cart-add": ["Added to cart", "Adding to cart"],
+  "cart-get": ["Viewed the cart", "Viewing the cart"],
+  "cart-set": ["Updated the cart", "Updating the cart"],
+  "cart-clear": ["Cleared the cart", "Clearing the cart"],
+  "create-order": ["Created the order", "Creating the order"],
+  "get-payment-link": ["Payment link", "Getting the payment link"],
+  "get-order-status": ["Order status", "Checking the order status"],
+  "list-my-orders": ["Order list", "Listing your orders"],
+};
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === "object" && !Array.isArray(value);
 }
@@ -107,18 +122,20 @@ function cartFromUnknown(value: unknown): ChatCartSummary | null {
   return { items, subtotalThb: asString(value.subtotalThb) ?? "" };
 }
 
-export function toolCaption(part: ToolPartView): string | null {
+export function toolCaption(part: ToolPartView, locale: "th" | "en" = "th"): string | null {
   if (part.hidden) return null;
+  const english = locale === "en" ? TOOL_LABELS_EN[part.name] : undefined;
+  if (english) return part.state === "streaming" ? english[1] : english[0];
   const label = TOOL_LABELS[part.name] ?? part.label ?? part.name;
   if (!label) return null;
   return part.state === "streaming" ? `กำลัง${label}` : label;
 }
 
-export function uniqueToolCaptions(parts: readonly ToolPartView[]): string[] {
+export function uniqueToolCaptions(parts: readonly ToolPartView[], locale: "th" | "en" = "th"): string[] {
   const labels: string[] = [];
   const seen = new Set<string>();
   for (const part of parts) {
-    const label = toolCaption(part);
+    const label = toolCaption(part, locale);
     if (!label || seen.has(label)) continue;
     seen.add(label);
     labels.push(label);

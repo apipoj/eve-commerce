@@ -193,7 +193,7 @@ Every container, button, input, stamp, and badge uses sharp `0px` corners (`roun
 - **Primary (`store`):** `ink` fill with `paper` text; shifts to `hivis` fill with `ink` text on hover.
 - **Accent (`store-accent`):** `hivis` fill with `ink` text and `2px ink` border for the primary demo payment trigger (`Pay (demo)`) and dark-footer CTA; shifts to `marker` fill on hover.
 - **Outline (`store-outline`):** `chalk` fill with `1px ink` border and `ink` text; inverts to `ink` fill with `paper` text on hover.
-- **Prompt (`store-prompt`):** `paper` card button with `1px` neutral border and `2px blueprint` top rule (no left side-stripe), showing one prompt language at a time. The TH / EN controls switch the four suggestions, and product context replaces the first two.
+- **Prompt (`store-prompt`):** `paper` card button with `1px` neutral border and `2px blueprint` top rule (no left side-stripe), showing the four suggestions in the page language. Product context replaces the first two. There is no language control in the chat: the header TH / EN switch sets the language of the whole page, the suggestions and the replies.
 
 ### Inputs / Fields
 - **Style:** Sharp `0px` corners, `44px` minimum height, `1px ink` border, `paper` or `chalk` background, `16px` (`text-base`) text on mobile stepping to `14px` (`md:text-sm`) from `768px` up to prevent iOS focus zoom, and `graphite` placeholder at full `100%` opacity.

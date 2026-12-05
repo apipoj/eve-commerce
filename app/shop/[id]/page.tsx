@@ -16,30 +16,40 @@ import { productImageSrc } from "@/lib/catalog/product-images";
 import { getProductById, searchProducts } from "@/lib/catalog/store";
 import { applicationOrigin } from "@/lib/environment/origin";
 import { pairsWellWith } from "@/lib/storefront/catalog-facts";
-import { collectionPath, NOINDEX, productJsonLd, productPath } from "@/lib/storefront/seo";
+import { aboutPath, collectionPath, NOINDEX, pageAlternates, productJsonLd, productPath } from "@/lib/storefront/seo";
+import { getLocale } from "@/lib/i18n/server";
+import { localePath, openGraphLocale, tr } from "@/lib/i18n/locale";
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const { id } = await params;
+  const locale = await getLocale();
   const product = await getProductById(id);
-  if (!product) return { title: "ไม่พบสินค้า / Product not found", robots: NOINDEX };
+  if (!product) {
+    return { title: tr(locale, "ไม่พบสินค้า / Product not found", "Product not found"), robots: NOINDEX };
+  }
 
-  const title = `${product.nameTh} / ${product.nameEn}`;
-  const description = `${product.descriptionTh} ${product.descriptionEn} สินค้าตัวอย่าง ชำระเงินแบบทดลอง / Demo item, mock payment.`;
-  const canonical = productPath(product.id);
+  const title = tr(locale, `${product.nameTh} / ${product.nameEn}`, product.nameEn);
+  const description = tr(
+    locale,
+    `${product.descriptionTh} ${product.descriptionEn} สินค้าตัวอย่าง ชำระเงินแบบทดลอง / Demo item, mock payment.`,
+    `${product.descriptionEn} Demo item with mock payment.`,
+  );
+  const alternates = pageAlternates(locale, `/shop/${encodeURIComponent(product.id)}`);
+  const canonical = alternates.canonical;
   const image = productImageSrc(product.id);
 
   return {
     title,
     description,
-    alternates: { canonical },
+    alternates,
     openGraph: {
       title,
       description,
       url: canonical,
       siteName: "Eve Commerce (demo)",
-      locale: "th_TH",
+      locale: openGraphLocale(locale),
       type: "website",
-      ...(image ? { images: [{ url: image, alt: product.nameTh }] } : {}),
+      ...(image ? { images: [{ url: image, alt: tr(locale, product.nameTh, product.nameEn) }] } : {}),
     },
   };
 }
@@ -48,6 +58,7 @@ const specRow = "grid grid-cols-[8rem_1fr] gap-3 py-3";
 
 export default async function ProductPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
+  const locale = await getLocale();
   const [product, catalog] = await Promise.all([getProductById(id), searchProducts({ limit: 30 })]);
   if (!product) notFound();
 
@@ -62,7 +73,9 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
     categoryNameTh: copy.nameTh,
     categoryNameEn: copy.nameEn,
     imagePath: productImageSrc(product.id),
+    locale,
   });
+  const productName = tr(locale, product.nameTh, product.nameEn);
 
   return (
     <article
@@ -74,27 +87,27 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
     >
       <JsonLd data={jsonLd} />
 
-      <nav aria-label="เส้นทางหน้า" className="mb-4 flex flex-wrap items-center gap-1 border-b border-ink/15 pb-2 text-sm">
+      <nav aria-label={tr(locale, "เส้นทางหน้า", "Breadcrumb")} className="mb-4 flex flex-wrap items-center gap-1 border-b border-ink/15 pb-2 text-sm">
         <Link
           className="inline-flex min-h-11 items-center px-1 text-soot transition-colors hover:text-hivis-ink hover:underline"
-          href="/shop"
+          href={localePath(locale, "/shop")}
         >
-          หน้าร้าน
+          {tr(locale, "หน้าร้าน", "Shop")}
         </Link>
         <span aria-hidden className="px-1 text-graphite">
           /
         </span>
         <Link
           className="inline-flex min-h-11 items-center px-1 text-soot transition-colors hover:text-hivis-ink hover:underline"
-          href={collectionPath(category)}
+          href={collectionPath(category, locale)}
         >
-          {copy.nameTh}
+          {tr(locale, copy.nameTh, copy.nameEn)}
         </Link>
         <span aria-hidden className="px-1 text-graphite">
           /
         </span>
         <span aria-current="page" className="inline-flex min-h-11 items-center px-1 font-medium text-ink">
-          {product.nameTh}
+          {productName}
         </span>
       </nav>
 
@@ -106,9 +119,10 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
             <span aria-hidden className="desk-crop-mark desk-crop-bl" />
             <span aria-hidden className="desk-crop-mark desk-crop-br" />
             <ProductMedia
-              alt={product.nameTh}
+              alt={productName}
               category={category}
               className="h-full w-full"
+              locale={locale}
               priority
               productId={product.id}
               sizes="(min-width: 1024px) 48vw, 100vw"
@@ -120,85 +134,107 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
 
         <div className="lg:col-span-6">
           <h1 className="font-display text-3xl leading-tight font-bold tracking-tight text-ink sm:text-4xl">
-            {product.nameTh}
+            {productName}
           </h1>
-          <p className="mt-1 text-base text-graphite sm:text-lg" lang="en">
-            {product.nameEn}
-          </p>
+          {locale === "th" ? (
+            <p className="mt-1 text-base text-graphite sm:text-lg" lang="en">
+              {product.nameEn}
+            </p>
+          ) : null}
 
           <div className="mt-5 flex flex-wrap items-baseline justify-between gap-4 border-y border-ink/20 bg-chalk px-4 py-4">
             <div>
-              <p className="store-label text-graphite">ราคา</p>
-              <SalePrice product={product} />
+              <p className="store-label text-graphite">{tr(locale, "ราคา", "Price")}</p>
+              <SalePrice locale={locale} product={product} />
               <p className="mt-0.5 font-mono text-3xl leading-none font-bold text-ink tabular-nums">{priceThb}</p>
             </div>
             <div className="flex items-center gap-2 text-sm font-semibold">
               {inStock ? (
                 <span className="inline-flex items-center gap-1.5 text-success">
                   <CheckCircle2 aria-hidden className="size-4 shrink-0" />
-                  <span>มีสินค้า คงเหลือ {product.stock} ชิ้น</span>
+                  <span>{tr(locale, `มีสินค้า คงเหลือ ${product.stock} ชิ้น`, `In stock, ${product.stock} left`)}</span>
                 </span>
               ) : (
                 <span className="inline-flex items-center gap-1.5 text-destructive">
                   <XCircle aria-hidden className="size-4 shrink-0" />
-                  <span>หมดสต็อก</span>
+                  <span>{tr(locale, "หมดสต็อก", "Out of stock")}</span>
                 </span>
               )}
             </div>
           </div>
 
-          <AddToCartButton disabled={!inStock} productId={product.id} stock={product.stock} />
+          <AddToCartButton disabled={!inStock} locale={locale} productId={product.id} stock={product.stock} />
 
           <div className="mt-3">
             <Link
               className={cn(buttonVariants({ variant: "store-outline", size: "store" }), "w-full sm:w-auto")}
-              href={`/chat?product=${encodeURIComponent(product.id)}`}
+              href={`${localePath(locale, "/chat")}?product=${encodeURIComponent(product.id)}`}
             >
               <MessageSquare aria-hidden className="size-4" />
-              <span>ถามแชทเรื่องสินค้านี้</span>
+              <span>{tr(locale, "ถามแชทเรื่องสินค้านี้", "Ask the chat about this product")}</span>
             </Link>
           </div>
 
           <div className="mt-6 flex flex-wrap items-center gap-x-3 gap-y-1 border border-ink/20 bg-paper px-3 py-1">
-            <DemoStamp compact label="สินค้าตัวอย่าง ชำระเงินแบบทดลอง ไม่ตัดเงินจริง" shortLabel="สินค้าตัวอย่าง ไม่ตัดเงินจริง" />
+            <DemoStamp
+              compact
+              label={tr(locale, "สินค้าตัวอย่าง ชำระเงินแบบทดลอง ไม่ตัดเงินจริง", "Sample product. Mock payment, no real charge.")}
+              shortLabel={tr(locale, "สินค้าตัวอย่าง ไม่ตัดเงินจริง", "Sample, no real charge")}
+            />
             <Link
               className="inline-flex min-h-11 items-center text-sm font-semibold text-hivis-ink underline underline-offset-4 hover:text-ink"
-              href="/shop/about"
+              href={aboutPath(locale)}
             >
-              อ่านกติการ้านทดลอง
+              {tr(locale, "อ่านกติการ้านทดลอง", "Read the demo store rules")}
             </Link>
           </div>
 
           <section aria-labelledby="spec-title" className="mt-8">
             <h2 className="font-display text-lg font-bold text-ink" id="spec-title">
-              ข้อมูลสินค้า{" "}
-              <span className="text-sm font-medium text-graphite" lang="en">
-                Specifications
-              </span>
+              {tr(locale, "ข้อมูลสินค้า", "Specifications")}{" "}
+              {locale === "th" ? (
+                <span className="text-sm font-medium text-graphite" lang="en">
+                  Specifications
+                </span>
+              ) : null}
             </h2>
             <dl className="mt-2 divide-y divide-ink/15 border-t border-b border-ink/20 text-sm">
               <div className={specRow}>
-                <dt className="store-label text-graphite">รหัสสินค้า</dt>
+                <dt className="store-label text-graphite">{tr(locale, "รหัสสินค้า", "SKU")}</dt>
                 <dd className="font-mono font-medium text-ink tabular-nums">{product.sku}</dd>
               </div>
               <div className={specRow}>
-                <dt className="store-label text-graphite">หมวดหมู่</dt>
+                <dt className="store-label text-graphite">{tr(locale, "หมวดหมู่", "Department")}</dt>
                 <dd className="text-ink">
-                  {copy.nameTh} <span lang="en">({copy.nameEn})</span>
+                  {locale === "th" ? (
+                    <>
+                      {copy.nameTh} <span lang="en">({copy.nameEn})</span>
+                    </>
+                  ) : (
+                    copy.nameEn
+                  )}
                 </dd>
               </div>
               <div className={specRow}>
-                <dt className="store-label text-graphite">ราคา</dt>
+                <dt className="store-label text-graphite">{tr(locale, "ราคา", "Price")}</dt>
                 <dd className="font-mono font-medium text-ink tabular-nums">{priceThb}</dd>
               </div>
               <div className={specRow}>
-                <dt className="store-label text-graphite">สต็อก</dt>
-                <dd className="text-ink">{inStock ? `${product.stock} ชิ้น` : "หมดสต็อก"}</dd>
+                <dt className="store-label text-graphite">{tr(locale, "สต็อก", "Stock")}</dt>
+                <dd className="text-ink">
+                  {inStock ? tr(locale, `${product.stock} ชิ้น`, `${product.stock} ${product.stock === 1 ? "unit" : "units"}`) : tr(locale, "หมดสต็อก", "Out of stock")}
+                </dd>
               </div>
               <div className={specRow}>
-                <dt className="store-label text-graphite">ประเภทแคตตาล็อก</dt>
+                <dt className="store-label text-graphite">{tr(locale, "ประเภทแคตตาล็อก", "Catalog type")}</dt>
                 <dd className="text-ink">
-                  ตัวอย่าง / <span lang="en">Sample</span>
+                  {locale === "th" ? (
+                    <>
+                      ตัวอย่าง / <span lang="en">Sample</span>
+                    </>
+                  ) : (
+                    "Sample"
+                  )}
                 </dd>
               </div>
             </dl>
@@ -206,12 +242,14 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
 
           <section aria-labelledby="description-title" className="mt-8">
             <h2 className="font-display text-lg font-bold text-ink" id="description-title">
-              รายละเอียดสินค้า
+              {tr(locale, "รายละเอียดสินค้า", "Description")}
             </h2>
-            <p className="mt-2 text-base leading-relaxed text-ink">{product.descriptionTh}</p>
-            <p className="mt-2 text-sm leading-relaxed text-soot" lang="en">
-              {product.descriptionEn}
-            </p>
+            <p className="mt-2 text-base leading-relaxed text-ink">{tr(locale, product.descriptionTh, product.descriptionEn)}</p>
+            {locale === "th" ? (
+              <p className="mt-2 text-sm leading-relaxed text-soot" lang="en">
+                {product.descriptionEn}
+              </p>
+            ) : null}
           </section>
         </div>
       </div>
@@ -220,16 +258,18 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
         <section aria-labelledby="pairs-title" className="mt-14 border-t border-ink/20 pt-8">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h2 className="font-display text-2xl font-bold text-ink" id="pairs-title">
-              สินค้าที่ใช้คู่กัน
+              {tr(locale, "สินค้าที่ใช้คู่กัน", "Pairs well with")}
             </h2>
-            <p className="text-sm text-graphite" lang="en">
-              Pairs well with
-            </p>
+            {locale === "th" ? (
+              <p className="text-sm text-graphite" lang="en">
+                Pairs well with
+              </p>
+            ) : null}
           </div>
           <ul className="mt-4 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
             {pairs.map((item) => (
               <li className="min-w-0" key={item.id}>
-                <ProductCard product={item} />
+                <ProductCard locale={locale} product={item} />
               </li>
             ))}
           </ul>

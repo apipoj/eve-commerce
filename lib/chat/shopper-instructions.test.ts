@@ -33,3 +33,10 @@ test("shipping answers must lead with the demo caveat, never ส่งฟรี 
   assert.match(role, /Lead with the fact that this is a demo store and nothing is actually shipped/);
   assert.match(role, /Never open the reply with ส่งฟรี or free shipping/);
 });
+
+test("the page language sets the reply language on every turn, whatever the shopper types", () => {
+  assert.match(role, /client context has pageLanguage, reply in that language on every turn/);
+  assert.match(role, /even when the shopper writes in the other language/);
+  assert.match(role, /\/en prefix/);
+  assert.match(style, /page language/);
+});

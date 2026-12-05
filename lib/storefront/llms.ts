@@ -38,15 +38,17 @@ export function buildLlmsTxt({ origin, products }: { origin: string; products: r
     "## How agents can shop",
     "",
     `1. Read the catalog as JSON: GET ${origin}/api/catalog . Optional \`q\` (up to ${CATALOG_QUERY_MAX_LENGTH} characters) and \`category\` (one of: ${catalogCategories.join(", ")}). Read only, up to ${CATALOG_MAX_RESULTS} items, every response has \`"demo": true\`.`,
-    `2. Open a product page at ${origin}/shop/{id}. It carries data-sku, data-price-satang, data-stock and data-demo-only attributes and one "เพิ่มลงตะกร้า" (add to cart) button.`,
-    `3. Open ${origin}/cart, type a made-up address into the single-line field #deliveryAddress, then press "ยืนยันสร้างออเดอร์ทดลอง" (confirm demo order).`,
+    `2. Open a product page at ${origin}/shop/{id} (Thai) or ${origin}/en/shop/{id} (English). Both carry data-sku, data-price-satang, data-stock and data-demo-only attributes and one "เพิ่มลงตะกร้า" (add to cart) button.`,
+    `3. Open ${origin}/cart (English: ${origin}/en/cart), type a made-up address into the single-line field #deliveryAddress, then press "ยืนยันสร้างออเดอร์ทดลอง" (confirm demo order). On the English page the button reads "Place demo order".`,
     "4. On the demo payment page press \"Pay (demo)\". The slip then reads \"ชำระเงินทดลองสำเร็จแล้ว\" with an ORD- reference.",
-    `5. Or shop by chat in Thai or English at ${origin}/chat .`,
+    `5. Or shop by chat in Thai or English at ${origin}/chat or ${origin}/en/chat . The chat replies in the language of the page.`,
     "",
     "## Store pages",
     "",
     `- [Store home](${origin}/shop)`,
     `- [About this demo store and FAQ](${origin}/shop/about)`,
+    `- [English store home](${origin}/en/shop)`,
+    `- [English about page and FAQ](${origin}/en/shop/about)`,
     "",
     "## Categories",
     "",
@@ -55,14 +57,14 @@ export function buildLlmsTxt({ origin, products }: { origin: string; products: r
   for (const category of catalogCategories) {
     const copy = categoryCopy[category];
     const count = products.filter((product) => product.category === category).length;
-    add(`- [${copy.nameTh} / ${copy.nameEn}](${origin}${collectionPath(category)}): ${count} items`);
+    add(`- [${copy.nameTh} / ${copy.nameEn}](${origin}${collectionPath(category)}): ${count} items. English: ${origin}${collectionPath(category, "en")}`);
   }
 
   add("", "## Products", "");
   for (const product of products) {
     const copy = categoryCopy[product.category];
     add(
-      `- [${product.nameTh} / ${product.nameEn}](${origin}${productPath(product.id)}): ${product.sku}, ${formatThb(product.priceThbSatang)}, ${copy.nameEn}. ${product.descriptionEn}`,
+      `- [${product.nameTh} / ${product.nameEn}](${origin}${productPath(product.id)}): ${product.sku}, ${formatThb(product.priceThbSatang)}, ${copy.nameEn}. ${product.descriptionEn} English page: ${origin}${productPath(product.id, "en")}`,
     );
   }
 

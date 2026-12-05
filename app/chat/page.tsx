@@ -2,11 +2,14 @@ import { getProductById } from "@/lib/catalog/store";
 import { WebChat } from "@/components/shop/web-chat";
 import { getOrSetGuestId } from "@/lib/auth/guest";
 import { anthropicDirectConfigured, liveGatewayConfigured } from "@/lib/environment/gateway";
+import { getLocale } from "@/lib/i18n/server";
 
-export const metadata = {
-  title: "Chat",
-  description: "Thai and English Web Chat for the first-party catalog shopping agent.",
-};
+export async function generateMetadata() {
+  return {
+    title: "Chat",
+    description: "Thai and English Web Chat for the first-party catalog shopping agent.",
+  };
+}
 
 export default async function ChatPage({
   searchParams,
@@ -14,6 +17,7 @@ export default async function ChatPage({
   searchParams: Promise<{ product?: string | string[] }>;
 }) {
   const { product: productId } = await searchParams;
+  const locale = await getLocale();
   const product = typeof productId === "string" ? await getProductById(productId) : undefined;
   await getOrSetGuestId();
   const liveTurnsEnabled = liveGatewayConfigured();
@@ -24,6 +28,7 @@ export default async function ChatPage({
         className="min-h-0 flex-1"
         key={product?.id}
         liveTurnsEnabled={liveTurnsEnabled}
+        locale={locale}
         product={product ? { id: product.id, th: product.nameTh, en: product.nameEn } : undefined}
         modelLine={
           liveTurnsEnabled && anthropicDirectConfigured()
