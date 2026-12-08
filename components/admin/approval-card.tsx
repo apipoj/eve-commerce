@@ -1,33 +1,34 @@
 "use client";
-import type { Interaction } from "eve/events";
+import type { CallState, Interaction } from "eve/events";
 import { Button } from "@/components/ui/button";
 import { approvalDiffDetails, ownerApprovalPrompt, ownerToolLabel, ownerToolLabels } from "@/lib/admin/approval-copy";
 import type { OperationName } from "@/lib/admin/store-input";
 
-export type ApprovalCallState =
-  | "requested"
-  | "approval"
-  | "running"
-  | "blocked"
-  | "completed"
-  | "failed"
-  | "rejected"
-  | "cancelled";
-
-type ApprovalPhase = "pending" | "applying" | "approved" | "declined" | "failed" | "cancelled" | "ended";
+type ApprovalPhase = "pending" | "applying" | "accepted" | "approved" | "declined" | "failed" | "cancelled" | "ended";
 
 function resolveApprovalPhase({
   interaction,
   callState,
+  callOutput,
+  callError,
   submitting,
 }: {
   interaction: Interaction;
-  callState?: ApprovalCallState;
+  callState?: CallState;
+  callOutput?: unknown;
+  callError?: unknown;
   submitting?: boolean;
 }): ApprovalPhase {
   const outcome = interaction.outcome;
   const settled = interaction.status === "settled";
-  if (callState === "failed" || outcome === "failed" || outcome === "invalid" || outcome === "expired") {
+  const output = callState === "completed" && callOutput && typeof callOutput === "object"
+    ? callOutput as Record<string, unknown>
+    : undefined;
+  if (
+    callState === "failed" || callError != null ||
+    output?.applied === false || output?.ok === false || output?.error != null ||
+    outcome === "failed" || outcome === "invalid" || outcome === "expired"
+  ) {
     return "failed";
   }
   if (outcome === "declined" || callState === "rejected") {
@@ -36,19 +37,15 @@ function resolveApprovalPhase({
   if (outcome === "withdrawn" || outcome === "interrupted" || outcome === "abandoned" || callState === "cancelled") {
     return "cancelled";
   }
-  if (
-    submitting ||
-    (interaction.status === "open" && interaction.answer !== undefined) ||
-    callState === "running" ||
-    (settled && outcome === "accepted" && callState !== undefined && callState !== "completed")
-  ) {
-    return "applying";
-  }
   if (settled && outcome === "accepted") {
-    return "approved";
+    if (callState === "completed" && output?.applied === true) return "approved";
+    return !callState || callState === "completed" ? "accepted" : "applying";
   }
   if (settled) {
     return "ended";
+  }
+  if (submitting || interaction.answer !== undefined || callState === "running") {
+    return "applying";
   }
   return "pending";
 }
@@ -75,25 +72,23 @@ export function OwnerApprovalCard({
   disabled: boolean;
   onRespond: (optionId: string) => void;
   locale?: "th" | "en";
-  callState?: ApprovalCallState;
+  callState?: CallState;
   callOutput?: unknown;
   callError?: unknown;
   submitting?: boolean;
 }) {
   const en = locale === "en";
   const name = interaction.call?.name ?? "";
-  const diffs = approvalDiffDetails(
-    name,
-    interaction.call?.input,
-    locale,
-    callState === "completed" ? callOutput : undefined,
-  );
+  const phase = resolveApprovalPhase({ interaction, callState, callOutput, callError, submitting });
+  const showProposal = phase === "pending" || phase === "applying";
+  const diffs = phase === "approved"
+    ? approvalDiffDetails(name, interaction.call?.input, locale, { output: callOutput })
+    : showProposal ? approvalDiffDetails(name, interaction.call?.input, locale) : [];
   // The server prompt is Thai; English builds the same sentence from the tool input.
   const prompt = en && diffs.length
     ? ownerApprovalPrompt(name as never, interaction.call?.input as never, locale)
     : interaction.request.prompt;
 
-  const phase = resolveApprovalPhase({ interaction, callState, submitting });
   const operationLabel = name in ownerToolLabels
     ? ownerToolLabel(name as OperationName, locale)
     : en ? "Store change" : "แก้ข้อมูลร้าน";
@@ -105,6 +100,10 @@ export function OwnerApprovalCard({
     },
     applying: {
       text: en ? "Applying..." : "กำลังบันทึก...",
+      classes: "border-blueprint bg-paper text-blueprint",
+    },
+    accepted: {
+      text: en ? "Approved" : "อนุมัติแล้ว",
       classes: "border-blueprint bg-paper text-blueprint",
     },
     approved: {
@@ -140,17 +139,21 @@ export function OwnerApprovalCard({
         : "border-blueprint/50 border-t-blueprint";
 
   const receiptNote = phase === "approved"
-    ? (en ? "Saved to store" : "บันทึกข้อมูลร้านแล้ว")
-    : phase === "declined"
-      ? (en ? "No store changes saved" : "ไม่ได้แก้ไขข้อมูลร้าน")
-      : phase === "failed"
-        ? (errorMessageFromCall(callError) ?? (en ? "No changes were saved. Re-read store data and try again." : "ไม่ได้บันทึกข้อมูล กรุณาอ่านข้อมูลร้านใหม่แล้วลองอีกครั้ง"))
-        : phase === "cancelled"
-          ? (en ? "Request was cancelled before saving" : "คำขอถูกยกเลิกก่อนบันทึก")
-          : null;
+    ? diffs.length
+      ? (en ? "Saved to store" : "บันทึกข้อมูลร้านแล้ว")
+      : (en ? "Saved to store. Change details are unavailable." : "บันทึกข้อมูลร้านแล้ว แต่ไม่มีรายละเอียดการเปลี่ยนแปลง")
+    : phase === "accepted"
+      ? (en ? "Approval recorded. Store confirmation is unavailable." : "บันทึกการอนุมัติแล้ว ยังไม่ได้รับผลยืนยันจากร้าน")
+      : phase === "declined"
+        ? (en ? "No store changes saved" : "ไม่ได้แก้ไขข้อมูลร้าน")
+        : phase === "failed"
+          ? (errorMessageFromCall(callError) ?? (en ? "Could not confirm the store save. Re-read store data and try again." : "ยืนยันการบันทึกข้อมูลร้านไม่ได้ กรุณาอ่านข้อมูลร้านใหม่แล้วลองอีกครั้ง"))
+          : phase === "cancelled"
+            ? (en ? "Request was cancelled before saving" : "คำขอถูกยกเลิกก่อนบันทึก")
+            : null;
 
-  const isTerminal = phase === "approved" || phase === "declined" || phase === "failed" || phase === "cancelled" || phase === "ended";
-  const showActions = phase === "pending" || (phase === "applying" && interaction.status === "open");
+  const isTerminal = !showProposal;
+  const showActions = showProposal && interaction.status === "open";
 
   return (
     <section
@@ -178,7 +181,7 @@ export function OwnerApprovalCard({
       </div>
 
       <div className="p-4">
-        <p className="break-words text-sm leading-relaxed text-soot">{prompt}</p>
+        {showProposal ? <p className="break-words text-sm leading-relaxed text-soot">{prompt}</p> : null}
 
         {diffs.length ? (
           <div className="mt-3 space-y-2.5">

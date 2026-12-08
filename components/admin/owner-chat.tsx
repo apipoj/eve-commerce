@@ -1,7 +1,7 @@
 "use client";
 import { useEveAgent } from "eve/react";
 import type { ClientSessionState } from "eve/client";
-import { interactions } from "eve/events";
+import { call, interactions } from "eve/events";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { z } from "zod";
@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ChatMarkdown } from "@/components/shop/chat-markdown";
-import { OwnerApprovalCard, type ApprovalCallState } from "./approval-card";
+import { OwnerApprovalCard } from "./approval-card";
 import { OWNER_CHAT_STORAGE_PREFIX } from "./sign-out";
 import { cn } from "@/lib/class-names";
 import { ownerLanguageClientContext } from "@/lib/chat/language-context";
@@ -29,12 +29,6 @@ function readSaved(key: string): ClientSessionState | undefined {
     return parsed?.success ? { ...parsed.data, streamIndex: 0 } : undefined;
   } catch { return undefined; }
 }
-
-type ToolCallMeta = {
-  state?: ApprovalCallState;
-  output?: unknown;
-  error?: unknown;
-};
 
 export function OwnerChat({ userId, liveTurnsEnabled, locale }: { userId: string; liveTurnsEnabled: boolean; locale: "th" | "en"; }) {
   const [ready, setReady] = useState(false);
@@ -70,27 +64,14 @@ function OwnerChatSession({ storageKey, liveTurnsEnabled, locale }: { storageKey
   const hasOpenUnansweredApproval = approvals.some((i) => i.status === "open" && i.answer === undefined);
   const showReadingSkeleton = busy && (!hasOpenUnansweredApproval || pending || submittingId !== null);
 
-  const toolCallsByCallId = new Map<string, ToolCallMeta>();
   const messagesList = agent.messages ?? [];
-  for (const message of messagesList) {
-    for (const part of message.parts) {
-      if (part.type !== "tool") continue;
-      const toolPart = part as { callId?: string; state?: string; output?: unknown; error?: unknown };
-      if (!toolPart.callId) continue;
-      toolCallsByCallId.set(toolPart.callId, {
-        state: toolPart.state && toolPart.state !== "streaming" ? (toolPart.state as ApprovalCallState) : undefined,
-        output: toolPart.output,
-        error: toolPart.error,
-      });
-    }
-  }
 
   const anchoredApprovalIds = new Set<string>();
   const approvalsByMessageId = new Map<string, typeof approvals>();
   for (const interaction of approvals) {
     const callId = interaction.call?.callId;
     const ownerMsg = [...messagesList].reverse().find((message) => {
-      if (callId && message.parts.some((part) => part.type === "tool" && (part as { callId?: string }).callId === callId)) {
+      if (callId && message.parts.some((part) => part.type === "tool" && part.callId === callId)) {
         return true;
       }
       return message.role === "assistant" && message.metadata?.turnId === interaction.turnId;
@@ -127,7 +108,7 @@ function OwnerChatSession({ storageKey, liveTurnsEnabled, locale }: { storageKey
   async function submit(event: FormEvent) { event.preventDefault(); await send(draft); }
 
   function renderApproval(interaction: (typeof approvals)[number]) {
-    const meta = interaction.call?.callId ? toolCallsByCallId.get(interaction.call.callId) : undefined;
+    const meta = interaction.call ? call(agent.view, interaction.call.callId) : undefined;
     return (
       <OwnerApprovalCard
         callError={meta?.error}

@@ -25,6 +25,8 @@ export function chatErrorCopy(error: unknown, locale: Locale = "th") {
 export function cartErrorCopy(error: string, locale: Locale = "th") {
   const en = locale === "en";
   switch (error) {
+    case "CART_UPDATE_FAILED":
+      return en ? "Could not confirm the cart update. Check your cart and try again." : "ยืนยันการอัปเดตตะกร้าไม่ได้ ตรวจสอบตะกร้าแล้วลองอีกครั้ง";
     case "INVALID_ADDRESS":
     case "Please provide a delivery address.":
       return en ? "Please enter a delivery address." : "กรุณากรอกที่อยู่จัดส่ง";

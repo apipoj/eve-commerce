@@ -72,7 +72,7 @@ export function approvalDiffDetails(
   name: string,
   raw: unknown,
   locale: Locale = "th",
-  callOutput?: unknown,
+  execution?: { output: unknown },
 ): ApprovalDiffRow[] {
   const en = locale === "en";
   if (!(name in operationSchemas)) return [];
@@ -80,8 +80,9 @@ export function approvalDiffDetails(
   if (!parsed.success) return [];
   const input = parsed.data;
 
-  const auth = authoritativeOutputSchema.safeParse(callOutput);
-  if (auth.success && auth.data.applied) {
+  if (execution) {
+    const auth = authoritativeOutputSchema.safeParse(execution.output);
+    if (!auth.success || !auth.data.applied) return [];
     if ("priceThb" in input || "mode" in input || "field" in input) {
       const beforeSnap = productSnapshotSchema.safeParse(auth.data.before);
       const afterSnap = productSnapshotSchema.safeParse(auth.data.after);
@@ -140,6 +141,7 @@ export function approvalDiffDetails(
         });
       }
     }
+    return [];
   }
 
   if ("priceThb" in input) {

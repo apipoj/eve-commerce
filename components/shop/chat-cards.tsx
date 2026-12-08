@@ -2,55 +2,18 @@
 
 import { useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { Check, Minus, Plus, ShoppingCart } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { DemoStamp } from "@/components/shop/demo-stamp";
 import { ProductMedia } from "@/components/shop/product-media";
 import { addProductToCart } from "@/app/shop/actions";
 import { asCatalogCategory, categoryCopy } from "@/lib/catalog/category-copy";
+import { formatThb } from "@/lib/catalog/money";
 import { cartErrorCopy } from "@/lib/storefront/error-copy";
 import { orderReference } from "@/lib/storefront/order-reference";
 import { cn } from "@/lib/class-names";
 import { localePath, tr, type Locale } from "@/lib/i18n/locale";
 import type { ChatCartSummary, ChatOrderSummary, ChatProduct } from "@/lib/chat/tool-cards";
-
-function formatBahtSatang(satang: number) {
-  return new Intl.NumberFormat("th-TH", {
-    currency: "THB",
-    style: "currency",
-  }).format(satang / 100);
-}
-
-function toCartSummary(
-  value: {
-    items: {
-      productId: string;
-      sku?: string;
-      nameTh: string;
-      nameEn: string;
-      quantity: number;
-      priceThbSatang: number;
-      stock?: number;
-    }[];
-    subtotalThbSatang: number;
-  },
-): ChatCartSummary {
-  return {
-    items: value.items.map((item) => ({
-      productId: item.productId,
-      sku: item.sku,
-      nameTh: item.nameTh,
-      nameEn: item.nameEn,
-      quantity: item.quantity,
-      unitPriceThb: formatBahtSatang(item.priceThbSatang),
-      lineTotalThb: formatBahtSatang(item.priceThbSatang * item.quantity),
-      stock: item.stock,
-    })),
-    subtotalThb: formatBahtSatang(value.subtotalThbSatang),
-    subtotalThbSatang: value.subtotalThbSatang,
-  };
-}
 
 function cartUnits(cart?: ChatCartSummary | null) {
   if (!cart) return 0;
@@ -69,9 +32,9 @@ function priceSpreadLabel(products: readonly ChatProduct[], locale: Locale) {
   if (prices.length < 2) return null;
   const min = Math.min(...prices);
   const max = Math.max(...prices);
-  if (min === max) return formatBahtSatang(min);
-  const diff = formatBahtSatang(max - min);
-  return tr(locale, `${formatBahtSatang(min)} ถึง ${formatBahtSatang(max)} (ต่างกัน ${diff})`, `${formatBahtSatang(min)} to ${formatBahtSatang(max)} (${diff} apart)`);
+  if (min === max) return formatThb(min);
+  const diff = formatThb(max - min);
+  return tr(locale, `${formatThb(min)} ถึง ${formatThb(max)} (ต่างกัน ${diff})`, `${formatThb(min)} to ${formatThb(max)} (${diff} apart)`);
 }
 
 function payHref(url: string) {
@@ -107,9 +70,8 @@ export function ChatProductCard({
   product: ChatProduct;
   locale: Locale;
   cart?: ChatCartSummary | null;
-  onCartChange?: (cart: ChatCartSummary, count: number) => void;
+  onCartChange?: () => void;
 }) {
-  const router = useRouter();
   const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
   const [pending, setPending] = useState(false);
   const inStock = product.stock > 0;
@@ -161,19 +123,19 @@ export function ChatProductCard({
           onClick={async () => {
             setPending(true);
             setStatus(null);
-            const result = await addProductToCart(product.id, 1);
-            setPending(false);
-            setStatus(
-              result.ok
-                ? { ok: true, text: tr(locale, "ใส่ตะกร้าแล้ว", "Added to cart") }
-                : { ok: false, text: cartErrorCopy(result.code, locale) },
-            );
-            if (result.ok) {
-              if (result.value && onCartChange) {
-                onCartChange(toCartSummary(result.value), result.count);
-              }
-              window.dispatchEvent(new CustomEvent("eve-commerce:cart", { detail: { count: result.count } }));
-              router.refresh();
+            try {
+              const result = await addProductToCart(product.id, 1);
+              setStatus(
+                result.ok
+                  ? { ok: true, text: tr(locale, "ใส่ตะกร้าแล้ว", "Added to cart") }
+                  : { ok: false, text: cartErrorCopy(result.code, locale) },
+              );
+              if (result.ok) onCartChange?.();
+            } catch {
+              setStatus({ ok: false, text: cartErrorCopy("CART_UPDATE_FAILED", locale) });
+              onCartChange?.();
+            } finally {
+              setPending(false);
             }
           }}
           size="store"
@@ -220,9 +182,8 @@ export function ChatComparisonCard({
   products: readonly ChatProduct[];
   locale: Locale;
   cart?: ChatCartSummary | null;
-  onCartChange?: (cart: ChatCartSummary, count: number) => void;
+  onCartChange?: () => void;
 }) {
-  const router = useRouter();
   const [selectedId, setSelectedId] = useState<string>(
     () => products.find((item) => item.stock > 0)?.id ?? products[0]?.id ?? "",
   );
@@ -259,11 +220,12 @@ export function ChatComparisonCard({
     if (!selected || !selectedInStock || pending) return;
     setPending(true);
     setStatus(null);
-    const result = await addProductToCart(selected.id, effectiveQty);
-    setPending(false);
-    if (result.ok) {
-      const nextCart = toCartSummary(result.value);
-      onCartChange?.(nextCart, result.count);
+    try {
+      const result = await addProductToCart(selected.id, effectiveQty);
+      if (!result.ok) {
+        setStatus({ ok: false, text: cartErrorCopy(result.code, locale) });
+        return;
+      }
       setStatus({
         ok: true,
         text: tr(
@@ -273,11 +235,12 @@ export function ChatComparisonCard({
         ),
       });
       setQuantity(1);
-      window.dispatchEvent(new CustomEvent("eve-commerce:cart", { detail: { count: result.count } }));
-      router.refresh();
-      requestAnimationFrame(() => statusRef.current?.scrollIntoView({ block: "nearest" }));
-    } else {
-      setStatus({ ok: false, text: cartErrorCopy(result.code, locale) });
+      onCartChange?.();
+    } catch {
+      setStatus({ ok: false, text: cartErrorCopy("CART_UPDATE_FAILED", locale) });
+      onCartChange?.();
+    } finally {
+      setPending(false);
       requestAnimationFrame(() => statusRef.current?.scrollIntoView({ block: "nearest" }));
     }
   }
@@ -512,9 +475,8 @@ export function ChatShortlistCard({
   products: readonly ChatProduct[];
   locale: Locale;
   cart?: ChatCartSummary | null;
-  onCartChange?: (cart: ChatCartSummary, count: number) => void;
+  onCartChange?: () => void;
 }) {
-  const router = useRouter();
   const [expanded, setExpanded] = useState(false);
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ productId: string; ok: boolean; text: string } | null>(null);
@@ -527,23 +489,25 @@ export function ChatShortlistCard({
     if (product.stock <= 0 || pendingId) return;
     setPendingId(product.id);
     setFeedback(null);
-    const result = await addProductToCart(product.id, 1);
-    setPendingId(null);
-    if (result.ok) {
-      onCartChange?.(toCartSummary(result.value), result.count);
+    try {
+      const result = await addProductToCart(product.id, 1);
       setFeedback({
         productId: product.id,
-        ok: true,
-        text: tr(locale, "ใส่ตะกร้าแล้ว", "Added to cart"),
+        ok: result.ok,
+        text: result.ok
+          ? tr(locale, "ใส่ตะกร้าแล้ว", "Added to cart")
+          : cartErrorCopy(result.code, locale),
       });
-      window.dispatchEvent(new CustomEvent("eve-commerce:cart", { detail: { count: result.count } }));
-      router.refresh();
-    } else {
+      if (result.ok) onCartChange?.();
+    } catch {
       setFeedback({
         productId: product.id,
         ok: false,
-        text: cartErrorCopy(result.code, locale),
+        text: cartErrorCopy("CART_UPDATE_FAILED", locale),
       });
+      onCartChange?.();
+    } finally {
+      setPendingId(null);
     }
   }
 

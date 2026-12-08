@@ -1,3 +1,5 @@
+import type { CallObservation } from "eve/events";
+
 export type ChatProduct = {
   id: string;
   sku: string;
@@ -149,22 +151,36 @@ function orderFromUnknown(value: unknown): ChatOrderSummary | null {
   };
 }
 
-function cartFromUnknown(value: unknown): ChatCartSummary | null {
-  if (!isRecord(value)) return null;
+function nonnegativeInteger(value: unknown): value is number {
+  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
+}
+
+export function cartFromUnknown(value: unknown): ChatCartSummary | null {
+  if (!isRecord(value) || value.ok === false || value.error != null) return null;
   const subtotalThb = asString(value.subtotalThb);
   if (!Array.isArray(value.items) || !subtotalThb) return null;
-  const items: ChatCartItem[] = value.items.flatMap((item) => {
-    if (!isRecord(item)) return [];
-    const productId = asString(item.productId) ?? "";
+  const { subtotalThbSatang } = value;
+  if (subtotalThbSatang !== undefined && !nonnegativeInteger(subtotalThbSatang)) return null;
+
+  const items: ChatCartItem[] = [];
+  const productIds = new Set<string>();
+  for (const item of value.items) {
+    if (!isRecord(item)) return null;
+    const productId = asString(item.productId);
     const nameTh = asString(item.nameTh);
     const nameEn = asString(item.nameEn);
-    const quantity = asNumber(item.quantity);
+    const { quantity, stock } = item;
     const lineTotalThb = asString(item.lineTotalThb);
-    if (!nameTh || !nameEn || quantity == null || !lineTotalThb) return [];
+    if (
+      !productId || productIds.has(productId) || !nameTh || !nameEn || !lineTotalThb ||
+      !nonnegativeInteger(quantity) || quantity === 0 ||
+      (stock !== undefined && !nonnegativeInteger(stock))
+    ) return null;
     const sku = asString(item.sku);
     const unitPriceThb = asString(item.unitPriceThb);
-    const stock = asNumber(item.stock);
-    return [{
+    if ((item.sku !== undefined && !sku) || (item.unitPriceThb !== undefined && !unitPriceThb)) return null;
+    productIds.add(productId);
+    items.push({
       productId,
       nameTh,
       nameEn,
@@ -173,9 +189,8 @@ function cartFromUnknown(value: unknown): ChatCartSummary | null {
       ...(sku ? { sku } : {}),
       ...(unitPriceThb ? { unitPriceThb } : {}),
       ...(stock != null ? { stock } : {}),
-    }];
-  });
-  const subtotalThbSatang = asNumber(value.subtotalThbSatang);
+    });
+  }
   return {
     items,
     subtotalThb,
@@ -281,24 +296,22 @@ export function productPresentationFromTools(
   return { mode: "shortlist", products: allProducts };
 }
 
-export function latestCartStateFromTools(parts: readonly ToolPartView[]): ChatCartSummary | null {
-  let latest: ChatCartSummary | null = null;
-  for (const part of parts) {
-    if (part.state === "streaming") continue;
-    if (part.name.startsWith("cart-")) {
-      const cart = cartFromUnknown(part.output);
-      if (cart) latest = cart;
-    } else if (part.name === "create-order" && isRecord(part.output) && asString(part.output.orderId)) {
-      latest = { items: [], subtotalThb: "฿0.00", subtotalThbSatang: 0 };
-    }
+export function isCartRefreshCall(call: Pick<CallObservation, "name" | "state" | "output" | "error">): boolean {
+  if (call.state !== "completed" || call.error) return false;
+  if (["cart-add", "cart-get", "cart-set", "cart-clear"].includes(call.name)) {
+    return cartFromUnknown(call.output) !== null;
   }
-  return latest;
+  if (call.name !== "create-order" || !isRecord(call.output) || call.output.ok === false || call.output.error != null) {
+    return false;
+  }
+  const order = orderFromUnknown(call.output);
+  return order?.status === "new" && Boolean(order.totalThb && order.paymentUrl);
 }
 
 export function cartsFromTools(parts: readonly ToolPartView[]): ChatCartSummary[] {
   const carts: ChatCartSummary[] = [];
   for (const part of parts) {
-    if (part.state === "streaming" || !part.name.startsWith("cart-")) continue;
+    if ((part.state !== "completed" && part.state !== "complete") || !part.name.startsWith("cart-")) continue;
     const cart = cartFromUnknown(part.output);
     if (cart) carts.push(cart);
   }

@@ -7,6 +7,7 @@ import * as jsxRuntime from "react/jsx-runtime";
 import { Children, isValidElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { cartUnitCount } from "../commerce/cart-count.ts";
+import { formatThb } from "../catalog/money.ts";
 import * as i18n from "../i18n/locale.ts";
 
 function loadModule(path: string, deps: Record<string, unknown>, globals = {}) {
@@ -33,6 +34,7 @@ test("add-to-cart returns the cart unit count and revalidates the shop layout on
   const module = loadModule("../../app/shop/actions.ts", {
     "next/cache": { revalidatePath: (...args: unknown[]) => paths.push(args) },
     "@/lib/auth/guest": { getOrSetGuestId: async () => "guest:test" },
+    "@/lib/catalog/money": { formatThb },
     "@/lib/commerce/cart-count": { cartUnitCount },
     "@/lib/commerce/app-checkout": { appCheckout: () => ({ addToCart: async (...args: unknown[]) => {
       calls.push(args);
@@ -53,6 +55,7 @@ test("add-to-cart returns the cart unit count and revalidates the shop layout on
 test("cart badge updates its count and accessible label on events and refreshed server props", () => {
   const target = new EventTarget();
   let state: number | undefined;
+  let pathname = "/shop";
   let cursor = 0;
   const effects: Array<{ deps: unknown[]; cleanup?: () => void }> = [];
   let pending: Array<() => void> = [];
@@ -76,6 +79,7 @@ test("cart badge updates its count and accessible label on events and refreshed 
       },
     },
     "next/link": (props: object) => jsxRuntime.jsx("a", props),
+    "next/navigation": { usePathname: () => pathname },
     "lucide-react": { ShoppingCart: () => null },
   }, { window: target });
   const Badge = module.CartBadge as (props: { initialCount: number }) => ReactNode;
@@ -100,12 +104,18 @@ test("cart badge updates its count and accessible label on events and refreshed 
   const empty = render(8);
   assert.match(empty, /aria-label="ตะกร้า"/);
   assert.doesNotMatch(empty, /tabular-nums/);
+  for (const chatPath of ["/chat", "/en/chat"]) {
+    pathname = chatPath;
+    target.dispatchEvent(new CustomEvent("eve-commerce:cart", { detail: { count: 1 } }));
+    assert.match(render(9), /aria-label="ตะกร้า มี 1 ชิ้น"/);
+    target.dispatchEvent(new CustomEvent("eve-commerce:cart", { detail: { count: 0 } }));
+  }
   effects.forEach((effect) => effect.cleanup?.());
   target.dispatchEvent(new CustomEvent("eve-commerce:cart", { detail: { count: 7 } }));
   assert.equal(state, 0);
 });
 
-test("PDP and chat add buttons publish the returned count before refresh, only on success", async () => {
+test("PDP adds publish their count, while chat adds request cart reconciliation on success", async () => {
   for (const [path, name, props] of [
     ["../../components/shop/add-to-cart-button.tsx", "AddToCartButton", { productId: "towel", stock: 10 }],
     ["../../components/shop/chat-cards.tsx", "ChatProductCard", { product: { id: "towel", stock: 10, category: "home" } }],
@@ -128,6 +138,7 @@ test("PDP and chat add buttons publish the returned count before refresh, only o
       "@/components/shop/product-media": { ProductMedia: () => null },
       "@/app/shop/actions": { addProductToCart: async () => result },
       "@/lib/catalog/category-copy": { asCatalogCategory: () => "home", categoryCopy: { home: { nameTh: "ของใช้ในบ้าน" } } },
+      "@/lib/catalog/money": { formatThb },
       "@/lib/storefront/error-copy": { cartErrorCopy: () => "Unavailable" },
       "@/lib/storefront/order-reference": { orderReference: () => "" },
       "@/lib/class-names": { cn: (...values: string[]) => values.join(" ") },
@@ -143,10 +154,10 @@ test("PDP and chat add buttons publish the returned count before refresh, only o
       });
       return click;
     }
-    const add = findAdd(Component(props));
+    const add = findAdd(Component({ ...props, onCartChange: () => timeline.push("reconcile") }));
     assert.ok(add, `${name} must offer add-to-cart`);
     await add();
-    assert.deepEqual(timeline, ["cart:5", "refresh"], name);
+    assert.deepEqual(timeline, name === "AddToCartButton" ? ["cart:5", "refresh"] : ["reconcile"], name);
     timeline.length = 0;
     result = { ok: false, code: "INSUFFICIENT_STOCK", message: "Unavailable" };
     await add();

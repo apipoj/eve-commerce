@@ -69,6 +69,35 @@ test("settled approvals show accepted, declined or cancelled with no decision bu
   }
 });
 
+test("an accepted approval without execution evidence does not show a saved receipt", () => {
+  for (const callState of [undefined, "completed"] as const) {
+    const html = renderToStaticMarkup(Card({
+      interaction: { ...interaction, status: "settled", outcome: "accepted" },
+      callState,
+      locale: "en",
+      disabled: true,
+      onRespond: () => assert.fail(),
+    }));
+    assert.match(html, /Approval recorded\. Store confirmation is unavailable/);
+    assert.doesNotMatch(html, /Saved to store|฿90|<button/);
+  }
+});
+
+test("a completed call that did not apply the change shows failure", () => {
+  for (const callOutput of [{ applied: false }, { applied: true, error: "write failed" }]) {
+    const html = renderToStaticMarkup(Card({
+      interaction: { ...interaction, status: "settled", outcome: "accepted" },
+      callState: "completed",
+      callOutput,
+      locale: "en",
+      disabled: true,
+      onRespond: () => assert.fail(),
+    }));
+    assert.match(html, /Could not confirm the store save/);
+    assert.doesNotMatch(html, /Saved to store|฿90|<button/);
+  }
+});
+
 test("English approval card shows the English prompt, labels and product name, and still returns the real option IDs", () => {
   const answered: string[] = [];
   const node = Card({ interaction, disabled: false, onRespond: (id) => answered.push(id), locale: "en" });
@@ -110,6 +139,18 @@ test("approval card distinguishes pending, applying, authoritative receipt, and 
     },
   }));
   assert.ok(receiptHtml.includes("Approved") && receiptHtml.includes("Saved to store") && receiptHtml.includes("฿88.00"));
+  assert.doesNotMatch(receiptHtml, /฿90/);
+
+  const receiptWithoutDetails = renderToStaticMarkup(Card({
+    interaction: { ...interaction, status: "settled", outcome: "accepted" },
+    disabled: true,
+    onRespond: () => assert.fail(),
+    locale: "en",
+    callState: "completed",
+    callOutput: { applied: true },
+  }));
+  assert.match(receiptWithoutDetails, /Saved to store\. Change details are unavailable/);
+  assert.doesNotMatch(receiptWithoutDetails, /฿90/);
 
   const failedHtml = renderToStaticMarkup(Card({
     interaction: { ...interaction, status: "settled", outcome: "failed" },

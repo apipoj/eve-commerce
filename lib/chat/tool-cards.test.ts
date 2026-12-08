@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  cartFromUnknown,
   cartsFromTools,
-  latestCartStateFromTools,
+  isCartRefreshCall,
   ordersFromTools,
   productPresentationFromTools,
   productsFromTools,
@@ -191,38 +192,24 @@ test("classifies catalog-compare, multi-lookup compare intent, search shortlist,
   assert.equal(single.mode, "single");
 });
 
-test("tracks latest cart state across cart tools and resets on order creation", () => {
-  const afterAdd = latestCartStateFromTools([
-    {
-      type: "tool",
-      name: "cart-add",
-      state: "complete",
-      output: {
-        items: [{ productId: "cotton-bath-towel", nameTh: "ผ้าขนหนูอาบน้ำฝ้าย", nameEn: "Cotton bath towel", quantity: 2, lineTotalThb: "฿398.00" }],
-        subtotalThb: "฿398.00",
-        subtotalThbSatang: 39800,
-      },
-    },
-  ]);
-  assert.equal(afterAdd?.items[0]?.quantity, 2);
-  assert.equal(afterAdd?.subtotalThbSatang, 39800);
+test("rejects a whole cart snapshot when any row is invalid", () => {
+  const item = { productId: "cotton-bath-towel", nameTh: "ผ้าขนหนู", nameEn: "Bath towel", quantity: 1, lineTotalThb: "฿199.00" };
+  const cart = { items: [item], subtotalThb: "฿199.00", subtotalThbSatang: 19900 };
+  assert.deepEqual(cartFromUnknown(cart), cart);
+  for (const invalid of [{}, { ...item, productId: "" }, { ...item, quantity: 0 }, { ...item, quantity: 1.5 }]) {
+    const invalidCart = { ...cart, items: [item, invalid] };
+    assert.equal(cartFromUnknown(invalidCart), null);
+    assert.deepEqual(cartsFromTools([{ type: "tool", name: "cart-set", state: "completed", output: invalidCart }]), []);
+  }
+});
 
-  const afterOrder = latestCartStateFromTools([
-    {
-      type: "tool",
-      name: "cart-add",
-      state: "complete",
-      output: {
-        items: [{ productId: "cotton-bath-towel", nameTh: "ผ้าขนหนูอาบน้ำฝ้าย", nameEn: "Cotton bath towel", quantity: 1, lineTotalThb: "฿199.00" }],
-        subtotalThb: "฿199.00",
-      },
-    },
-    {
-      type: "tool",
-      name: "create-order",
-      state: "complete",
-      output: { orderId: "ord_123", status: "new", totalThb: "฿199.00" },
-    },
-  ]);
-  assert.deepEqual(afterOrder, { items: [], subtotalThb: "฿0.00", subtotalThbSatang: 0 });
+test("only completed cart and create-order calls with valid results qualify for a refresh", () => {
+  const clear = { name: "cart-clear", state: "completed", output: { items: [], subtotalThb: "฿0.00" } } as const;
+  assert.equal(isCartRefreshCall({ ...clear }), true);
+  assert.equal(isCartRefreshCall({ ...clear, state: "running" }), false);
+  assert.equal(isCartRefreshCall({ ...clear, output: { ...clear.output, items: [{}] } }), false);
+
+  const order = { name: "create-order", state: "completed", output: { orderId: "ord_123", status: "new", totalThb: "฿199.00", paymentUrl: "http://127.0.0.1:3000/pay/token" } } as const;
+  assert.equal(isCartRefreshCall({ ...order }), true);
+  assert.equal(isCartRefreshCall({ ...order, output: { orderId: "ord_123" } }), false);
 });
