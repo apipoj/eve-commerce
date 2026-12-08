@@ -2,15 +2,18 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { ShoppingCart } from "lucide-react";
 import { localePath, tr, type Locale } from "@/lib/i18n/locale";
 
 export function CartBadge({ initialCount, locale }: { initialCount: number; locale: Locale }) {
+  const pathname = usePathname();
   const [count, setCount] = useState(initialCount);
 
   useEffect(() => {
-    setCount(initialCount);
-  }, [initialCount]);
+    // Web chat publishes the same sequenced guest-cart read to the dock and the badge.
+    if (pathname !== "/chat" && pathname !== "/en/chat") setCount(initialCount);
+  }, [initialCount, pathname]);
 
   useEffect(() => {
     function onCartUpdate(event: Event) {

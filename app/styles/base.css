@@ -177,6 +177,82 @@
 }
 .chat-dot:nth-child(2) { animation-delay: 0.15s; background: var(--graphite); }
 .chat-dot:nth-child(3) { animation-delay: 0.3s; background: var(--hivis); }
+
+@keyframes chat-surface-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes approval-receipt-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes reduced-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.chat-card-enter {
+  animation: chat-surface-in 220ms var(--ease-out) both;
+  animation-delay: var(--enter-delay, 0ms);
+}
+
+.chat-dock-enter {
+  animation: chat-surface-in 180ms var(--ease-out) both;
+}
+
+.approval-receipt-enter {
+  animation: approval-receipt-in 200ms var(--ease-out) both;
+}
+
+.chat-choice-tile {
+  transition:
+    border-color 150ms ease,
+    background-color 150ms ease,
+    transform 160ms var(--ease-out);
+}
+
+.chat-choice-tile:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .chat-choice-tile:hover:not(:disabled) {
+    border-color: var(--ink);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .chat-dot { animation: none; opacity: 1; transform: none; }
+  .chat-card-enter {
+    animation: reduced-fade-in 150ms ease both;
+    animation-delay: 0ms;
+  }
+  .chat-dock-enter,
+  .approval-receipt-enter {
+    animation: reduced-fade-in 150ms ease both;
+  }
+  .chat-choice-tile {
+    transition: border-color 150ms ease, background-color 150ms ease;
+  }
+  .chat-choice-tile:active:not(:disabled) {
+    transform: none;
+  }
 }

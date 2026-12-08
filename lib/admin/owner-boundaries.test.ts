@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 import ts from "typescript";
 import { z } from "zod";
-import { routeAuth, type AuthFn } from "eve/channels/auth";
+import { localDev, placeholderAuth, routeAuth, vercelOidc, type AuthFn } from "eve/channels/auth";
 import type { MemoryScopeContext } from "eve/memory";
 import { authenticateOwner } from "./owner-authenticator.ts";
 import { hasOwnerRole } from "./authz.ts";
@@ -41,17 +41,55 @@ test("admin requests cannot fall through to OIDC, local development or guest aut
   }
 });
 
-test("requests without the admin header still authenticate with a guest cookie", async () => {
+test("localhost Eve authentication prefers owner, then guest, then local developer", async (t) => {
+  const previousEveDev = process.env.EVE_DEV;
+  process.env.EVE_DEV = "1";
+  t.after(() => {
+    if (previousEveDev === undefined) delete process.env.EVE_DEV;
+    else process.env.EVE_DEV = previousEveDev;
+  });
+
+  const url = "http://127.0.0.1:3000/eve/v1/session";
+  const guestCookie = `${guest.GUEST_COOKIE}=guest%3Ademo`;
+  const ownerCookies = `${guestCookie}; better-auth.session_token=test-owner-session`;
   const channel = load<{ auth: AuthFn[]; }>("../../agent/channels/eve.ts", {
     "eve/channels/eve": { eveChannel: (config: unknown) => config },
-    "eve/channels/auth": { localDev: () => () => null, vercelOidc: () => () => null, placeholderAuth: () => () => null },
-    "@/lib/admin/owner-authenticator": { authenticateOwner: (request: Request) => authenticateOwner(request, { getSession: async () => { assert.fail("guest requests must not read owner sessions"); }, isOwner: async () => false }) },
-    "@/lib/auth/guest": guest, "@/lib/auth/scope": scopes,
+    "eve/channels/auth": { localDev, vercelOidc, placeholderAuth },
+    "@/lib/admin/owner-authenticator": {
+      authenticateOwner: (request: Request) => authenticateOwner(request, {
+        getSession: async (headers) => headers.get("cookie") === ownerCookies
+          ? { user: { id: "store-owner" } }
+          : null,
+        isOwner: async (id) => id === "store-owner",
+      }),
+    },
+    "@/lib/auth/guest": guest,
+    "@/lib/auth/scope": scopes,
   });
-  const result = await routeAuth(new Request("http://localhost/eve/v1/session", { headers: { cookie: "eve_commerce_guest=guest%3Ademo" } }), channel.auth);
-  assert.ok(!(result instanceof Response));
-  assert.equal(result.authenticator, "guest-demo");
-  assert.equal(result.principalId, "guest:demo");
+
+  await t.test("guest cookie wins over local development auth", async () => {
+    const result = await routeAuth(new Request(url, { headers: { cookie: guestCookie } }), channel.auth);
+    assert.ok(!(result instanceof Response));
+    assert.equal(result.authenticator, "guest-demo");
+    assert.equal(result.principalId, "guest:demo");
+  });
+
+  await t.test("cookie-free local developer keeps operator and eval grants", async () => {
+    const result = await routeAuth(new Request(url), channel.auth);
+    assert.ok(!(result instanceof Response));
+    assert.equal(result.authenticator, "local-dev");
+    assert.equal(result.principalId, "local:developer");
+    assert.ok("allowAgentInfo" in result && result.allowAgentInfo === true);
+    assert.ok("allowToolStubs" in result && result.allowToolStubs === true);
+  });
+
+  await t.test("owner session wins when the guest cookie is also present", async () => {
+    const request = new Request(url, { headers: { "x-eve-surface": "admin", cookie: ownerCookies } });
+    const result = await routeAuth(request, channel.auth);
+    assert.ok(!(result instanceof Response));
+    assert.equal(result.authenticator, "better-auth-owner");
+    assert.equal(result.principalId, "better-auth:store-owner");
+  });
 });
 
 test("demo owner revocation is checked on each role read, approval dry run and write", async () => {

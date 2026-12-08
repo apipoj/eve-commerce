@@ -1,23 +1,36 @@
 "use client";
 
 import { useEveAgent } from "eve/react";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { calls } from "eve/events";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { RotateCcw, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ChatMarkdown } from "@/components/shop/chat-markdown";
-import { ChatCartCard, ChatOrderCard, ChatProductCard } from "@/components/shop/chat-cards";
+import {
+  ChatCartCard,
+  ChatCartDock,
+  ChatComparisonCard,
+  ChatOrderCard,
+  ChatProductCard,
+  ChatShortlistCard,
+} from "@/components/shop/chat-cards";
 import { DemoStamp } from "@/components/shop/demo-stamp";
+import { readGuestCart } from "@/app/shop/actions";
+import { cartUnitCount } from "@/lib/commerce/cart-count";
 import { chatErrorCopy } from "@/lib/storefront/error-copy";
 import { cn } from "@/lib/class-names";
 import { shopperProductClientContext } from "@/lib/chat/product-context";
 import { mergeClientContext } from "@/lib/chat/language-context";
 import { tr, type Locale } from "@/lib/i18n/locale";
 import {
+  cartFromUnknown,
   cartsFromTools,
+  isCartRefreshCall,
   ordersFromTools,
-  productsFromTools,
+  productPresentationFromTools,
   uniqueToolCaptions,
+  type ChatCartSummary,
   type ToolPartView,
 } from "@/lib/chat/tool-cards";
 
@@ -53,12 +66,14 @@ function toolPartsOf(parts: readonly { type: string }[]): ToolPartView[] {
 
 export function WebChat({
   className,
+  initialCart,
   liveTurnsEnabled,
   locale,
   modelLine,
   product,
 }: {
   className?: string;
+  initialCart?: ChatCartSummary;
   liveTurnsEnabled: boolean;
   locale: Locale;
   modelLine?: string;
@@ -66,7 +81,7 @@ export function WebChat({
 }) {
   const productContextRef = useRef(product);
   const contextDismissedRef = useRef(false);
-  const { error, messages, newSession, resume, send, status } = useEveAgent({
+  const { error, messages, newSession, resume, send, status, view } = useEveAgent({
     prewarm: false,
     prepareSend: (input) => {
       const viewed = contextDismissedRef.current ? undefined : productContextRef.current;
@@ -85,6 +100,9 @@ export function WebChat({
   const [pending, setPending] = useState(false);
   const [contextDismissed, setContextDismissed] = useState(false);
   const [failedSend, setFailedSend] = useState<{ text: string; error: unknown } | null>(null);
+  const [cart, setCart] = useState<ChatCartSummary | undefined>(initialCart);
+  const [cartRefreshFailed, setCartRefreshFailed] = useState(false);
+  const cartSyncRef = useRef({ active: true, sequence: 0, seen: new Set<string>() });
   const lastAssistantRef = useRef<HTMLDivElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const busy = pending || status === "busy" || status === "resuming";
@@ -109,6 +127,49 @@ export function WebChat({
     : failedSend || error
       ? chatErrorCopy(failedSend ? failedSend.error : error, locale)
       : null;
+
+  useEffect(() => {
+    const sync = cartSyncRef.current;
+    sync.active = true;
+    return () => {
+      sync.active = false;
+      sync.sequence += 1;
+      sync.seen.clear();
+    };
+  }, []);
+
+  // Tool outputs and server-action results can each hold an older cart snapshot.
+  const refreshCart = useCallback(async () => {
+    const sync = cartSyncRef.current;
+    if (!sync.active) return;
+    const request = ++sync.sequence;
+    setCartRefreshFailed(false);
+    try {
+      const nextCart = cartFromUnknown(await readGuestCart());
+      if (request !== sync.sequence) return;
+      if (!nextCart) {
+        setCartRefreshFailed(true);
+        return;
+      }
+      setCart(nextCart.items.length > 0 ? nextCart : undefined);
+      window.dispatchEvent(new CustomEvent("eve-commerce:cart", {
+        detail: { count: cartUnitCount(nextCart.items) },
+      }));
+    } catch {
+      if (request === sync.sequence) setCartRefreshFailed(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    const seen = cartSyncRef.current.seen;
+    let needsRefresh = false;
+    for (const call of calls(view, { kind: "tool" })) {
+      if (seen.has(call.callId) || !isCartRefreshCall(call)) continue;
+      seen.add(call.callId);
+      needsRefresh = true;
+    }
+    if (needsRefresh) void refreshCart();
+  }, [refreshCart, view]);
 
   useEffect(() => {
     if (messages.length === 0 && !busy) return;
@@ -193,6 +254,7 @@ export function WebChat({
             disabled={busy}
             onClick={() => {
               setFailedSend(null);
+              cartSyncRef.current.seen.clear();
               newSession();
             }}
             size="none"
@@ -254,10 +316,12 @@ export function WebChat({
             const text = messageText(message.parts);
             const tools = toolPartsOf(message.parts);
             const captions = uniqueToolCaptions(tools, locale);
-            const products = productsFromTools(tools);
+            const previousUserMessage = [...messages.slice(0, index)].reverse().find((item) => item.role === "user");
+            const userPrompt = previousUserMessage ? messageText(previousUserMessage.parts) : undefined;
+            const presentation = productPresentationFromTools(tools, userPrompt);
             const carts = cartsFromTools(tools);
             const orders = ordersFromTools(tools);
-            if (!text && captions.length === 0 && products.length === 0 && carts.length === 0 && orders.length === 0) {
+            if (!text && captions.length === 0 && presentation.mode === "none" && carts.length === 0 && orders.length === 0) {
               return null;
             }
             const isUser = message.role === "user";
@@ -286,16 +350,37 @@ export function WebChat({
                   ) : null}
                   {text ? <ChatMarkdown locale={locale} text={text} /> : null}
                 </div>
-                {products.length > 0 ? (
-                  <div className="mr-8 grid gap-2">
-                    {products.map((product) => (
-                      <ChatProductCard key={product.id} locale={locale} product={product} />
-                    ))}
+                {presentation.mode === "compare" ? (
+                  <div className="mr-8">
+                    <ChatComparisonCard
+                      cart={cart}
+                      locale={locale}
+                      onCartChange={refreshCart}
+                      products={presentation.products}
+                    />
+                  </div>
+                ) : presentation.mode === "shortlist" ? (
+                  <div className="mr-8">
+                    <ChatShortlistCard
+                      cart={cart}
+                      locale={locale}
+                      onCartChange={refreshCart}
+                      products={presentation.products}
+                    />
+                  </div>
+                ) : presentation.mode === "single" && presentation.products[0] ? (
+                  <div className="mr-8">
+                    <ChatProductCard
+                      cart={cart}
+                      locale={locale}
+                      onCartChange={refreshCart}
+                      product={presentation.products[0]}
+                    />
                   </div>
                 ) : null}
-                {carts.map((cart, cartIndex) => (
+                {carts.map((cartSummary, cartIndex) => (
                   <div className="mr-8" key={`cart-${message.id}-${cartIndex}`}>
-                    <ChatCartCard cart={cart} locale={locale} />
+                    <ChatCartCard cart={cartSummary} locale={locale} />
                   </div>
                 ))}
                 {orders.map((order) => (
@@ -338,6 +423,18 @@ export function WebChat({
           </Button>
         </div>
       ) : null}
+
+      {cartRefreshFailed ? (
+        <div className="flex shrink-0 flex-wrap items-center gap-2 border-t border-ink/20 bg-paper px-3 py-2">
+          <p className="text-sm text-destructive" role="status">
+            {tr(locale, "โหลดตะกร้าล่าสุดไม่สำเร็จ", "Could not refresh your cart.")}
+          </p>
+          <Button onClick={() => void refreshCart()} size="store" type="button" variant="store-outline">
+            {tr(locale, "ลองอีกครั้ง", "Retry")}
+          </Button>
+        </div>
+      ) : null}
+      {cart ? <ChatCartDock cart={cart} locale={locale} /> : null}
 
       <form className="shrink-0 border-t-2 border-ink bg-paper px-3 py-2.5 sm:px-4 sm:py-3" onSubmit={onSubmit}>
         <div className="flex items-center gap-2">
