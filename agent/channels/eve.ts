@@ -29,6 +29,7 @@ export default eveChannel({
   auth: [
     authenticateOwner,
     vercelOidc(),
+    authenticateGuest,
     async (request) => {
       const local = await authenticateLocalDev(request);
       if (!local) return null;
@@ -53,7 +54,6 @@ export default eveChannel({
         principalType: "user" as const,
       };
     },
-    authenticateGuest,
     placeholderAuth(),
   ],
 });
