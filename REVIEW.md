@@ -18,7 +18,7 @@ High-risk means: auth, money or payments, database migrations, framework or depe
 
 - Primary high-risk reviewer: Codex `gpt-6.2-sol` (effort `high`).
 - Fallback: Claude `sonnet-5-5` (effort `high`), used strictly when the primary hits provider, quota or timeout errors.
-- If a high-risk change touches a screen or UI, run Gemini Neon (`antigravity`, `gemini-4-neon`) as a separate second review worker on the same PR head and paste its verdict in the PR. Neon is never the sole reviewer.
+- If a high-risk change touches a screen, run Gemini Neon (`antigravity`, `gemini-4-neon`) as a separate second review worker on the same PR head and paste its verdict in the PR. Neon is never the sole reviewer.
 - Routine fast-path PRs keep one review.
 
 ## 3. Proof on every PR (mandatory before asking to merge)
@@ -38,6 +38,6 @@ Standing narrow auto-merge (no owner GO needed). All of these must hold:
 4. The exact verified head is merged.
 5. The PR link and a one-line summary are logged on the tracking Orca item for the morning update.
 
-Owner GO is required every time for: all app/screen/backend/high-risk merges, every deploy, publish, and store submission (TestFlight, App Store, Google Play). Merging is not deploying.
+Owner GO is required every time: for EVERY merge outside the standing narrow auto-merge rule above, including all app, screen, backend, and high-risk merges, and for every deploy and publish. Merging is not deploying.
 
 Published PR rule: never rebase or force-push a published PR; push fast-forward follow-up commits instead.
