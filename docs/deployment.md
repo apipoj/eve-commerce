@@ -182,9 +182,9 @@ reset audit row without deleting any rows.
 writes now record `<eve session id>:<call id>` there, so an approved call that eve
 delivers twice changes the store once: the second delivery returns the recorded
 result (`applied: true, replayed: true`) without writing, and a concurrent duplicate
-is rolled back by the index. Rows written before
-this change have `interaction_id` NULL and are unaffected, so the index builds on
-existing data. It is hand-written, additive and safe to apply again.
+is rolled back by the index. Rows written before this change have `interaction_id`
+NULL and are unaffected, so the index builds on existing data. It is hand-written,
+additive and safe to apply again.
 
 Production builds apply it through `pnpm db:migrate`. For a hand-applied upgrade,
 execute the complete file, then record its ledger row in the same transaction
