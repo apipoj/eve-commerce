@@ -13,6 +13,12 @@ import { hasOwnerRole } from "./authz.ts";
 export function ownerToolsForAuth<T>(auth: { current?: Principal; initiator?: Principal; }, tools: () => T) {
   return ownerActor(auth) ? tools() : null;
 }
+// eve runs a tool again when its step retries, and callId is unique only
+// within a session, so session id + call id names one approved call durably.
+export function approvedCallKey(ctx: { session: { id?: string; }; callId?: string; }) {
+  if (!ctx.session.id || !ctx.callId) throw new Error("Missing eve session or call id for an owner write");
+  return `${ctx.session.id}:${ctx.callId}`;
+}
 export function createOwnerTools<T extends Record<string, unknown>>(db: NodePgDatabase<T>, invalidate: (ids: string[]) => Promise<void>) {
   const ops = createStoreOps(db);
   const dashboard = createDashboard(db);
@@ -40,7 +46,7 @@ export function createOwnerTools<T extends Record<string, unknown>>(db: NodePgDa
       async execute(input, ctx) {
         const actor = ownerActor(ctx.session.auth);
         if (!actor) throw new OwnerRequired();
-        const result = await ops.perform(actor, name, input);
+        const result = await ops.perform(actor, name, input, { interactionId: approvedCallKey(ctx) });
         await invalidate(result.changedProductIds);
         return result;
       },

@@ -1,4 +1,4 @@
-# Cart, checkout and demo payment (H03.1 to H03.9)
+# Cart, checkout and demo payment (H03.1 to H03.10)
 
 **Source**:
 
@@ -6,7 +6,7 @@
 - `app/shop/actions.ts` `addProductToCart`.
 - `app/cart/actions.ts:19-29` `createOrderAction`.
 - `app/pay/actions.ts` `markDemoPaymentPaid`.
-- `lib/commerce/checkout.ts` `createOrder` (lines 114 to 190), `markOrderPaidByToken` (lines 230 to 249), and the address minimum at line 116.
+- `lib/commerce/checkout.ts` `createOrder` (cart lines read `FOR UPDATE OF cart_items`, then only the claimed lines deleted), `markOrderPaidByToken` (lines 230 to 249), and the address minimum at line 116.
 - `lib/commerce/payment-link.ts` (HMAC and expiry).
 
 **How the entry points are driven**: exactly as the browser does, with no app code changed.
@@ -26,10 +26,11 @@
 | H03.7 | Post the same Pay form again (payment retry) | Still 1 order, still `paid`, and `paid_at` unchanged to the millisecond. |
 | H03.8 | `GET` the pay URL with the last token character changed | 200 page reading `This payment link does not work`, without the paid copy. |
 | H03.9 | createOrderAction again with the now-empty cart | 303 to `/en/cart?error=The cart is empty.`; still 1 order. |
+| H03.10 | addProductToCart(towel, 1), then 6 createOrderAction posts with a valid address sent in parallel on the same guest cookie | All 6 return 303: exactly 1 to `/en/pay/<token>` and 5 to `/en/cart?error=The cart is empty.`. Exactly 1 new order for this guest, `new` with `total_thb_satang 19900`. Towel stock equals the value before minus 1. No cart rows remain. |
 
 **Failure control**: planted bug B2 (the total ignores quantity) makes H03.4 observe `new 19900` and the run exits 1. `pnpm test` did not catch this at dcab28c.
 
-**Related formal finding**: the formal skill (`verify-eve-commerce-invariants`, property CK6) found that two in-flight Place order submits for one cart create two payable orders. It was reproduced live on 2026-12-10 against dcab28c: 6 parallel createOrderAction posts with one towel in the cart produced 4 `new` orders of 199 THB. This verifier does not gate on it, because it is not a README acceptance criterion. It is reported as a product finding.
+**Related formal property**: CK6 in `verify-eve-commerce-invariants` (one cart, one payable order). At dcab28c, 6 parallel createOrderAction posts with one towel in the cart produced 4 `new` orders of 199 THB (apipoj/eve-commerce#7). H03.10 gates the fix on the real server: without the cart row lock in `createOrder` it observes more than one `/en/pay/` redirect and more than one new order.
 
 **Evidence**: `results.tsv` rows `H03.*`. Tokens are redacted to their first 8 characters.
 

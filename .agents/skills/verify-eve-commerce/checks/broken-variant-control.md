@@ -20,13 +20,16 @@ bash .agents/skills/verify-eve-commerce/bin/broken-variant-control [--evidence-d
 | B1 | `app/api/admin/dashboard/route.ts` | `if (response) return response;` becomes `if (response && response.status === 401) return response;` | H04.6. A revoked owner reads store data. |
 | B2 | `lib/commerce/checkout.ts` | `(sum, line) => sum + line.priceThbSatang * line.quantity,` becomes `(sum, line) => sum + line.priceThbSatang,` | H03.4. The order total is 19900 instead of 39800. |
 | B3 | `app/api/catalog/route.ts` | `{ status: 400, headers: CATALOG_RESPONSE_HEADERS }` becomes `{ status: 200, ... }` | H02.3. |
+| B4 | `lib/commerce/checkout.ts` | the line `.for("update", { of: cartItems });` in `createOrder` is deleted (the cart is read without a row lock, as at dcab28c) | H03.10. Several parallel Place order posts each create a payable order. |
 
 **Expected result**:
 
-- The broken run exits 1, and its `results.tsv` has FAIL rows for H04.6, H03.4 and H02.3.
+- The broken run exits 1, and its `results.tsv` has FAIL rows for H04.6, H03.4, H02.3 and H03.10.
 - The copy no longer exists.
 - The restored baseline exits 0.
 - The control prints `CONTROL: PASS` and exits 0.
+
+**Observed with B4 added (apipoj/eve-commerce#7)**: the broken run failed C02.2, H02.3, H03.4, H03.10, H04.5 and H04.6. H03.10 observed `pay=4 empty=2; new orders=4 new|19900 ...; stock 40->36`, the original defect. C02.2 failed on the CK6 regression test in `lib/commerce/checkout.test.ts`. The restored baseline had 40 PASS, 0 FAIL and 1 NOT_RUN, with exit 0.
 
 **Observed during authoring (dcab28c plus this skill)**: the broken run failed H02.3, H03.4, H04.5 and H04.6. H04.5 failed because B2 also cut revenue to 199. C02.2 (`pnpm test`) still passed with B2 planted. The restored baseline had 39 PASS, 0 FAIL and 1 NOT_RUN, with exit 0.
 

@@ -2,15 +2,19 @@
 # broken-variant-control: prove the invariant checker detects real code changes.
 #
 # 1. Baseline on the real root (verdict per property, mapping FRESH).
-# 2. Disposable copy of the tree; break two mapped guards in the COPY only:
+# 2. Disposable copy of the tree; break four mapped guards in the COPY only:
 #      M1 lib/commerce/checkout.ts markOrderPaidByToken: drop the
 #         eq(orders.status, "new") guard from the paid UPDATE
 #      M2 lib/admin/store-ops.ts perform: delete assertSnapshot(row, input.expected)
+#      M3 lib/commerce/checkout.ts createOrder: drop the cart row lock
+#         (.for("update", { of: cartItems }))
+#      M4 lib/admin/owner-tools.ts execute: stop passing the approved call key
 # 3. Run the unmodified checker on the copy. Require: exit 1, STALE_MAPPING
-#    with drift on both files (automatic detection), anchors C5 and A3 missing
-#    (anchor-derived guards switched off), and properties that passed in the
-#    baseline now have counterexamples (CK4/CK5 for M1, AP3 for M2). M2 must
-#    also be caught with --deliveries 1, so the proof does not lean on replay.
+#    with drift on all three files (automatic detection), anchors C5, A3, C11
+#    and A8 missing (anchor-derived guards switched off), and properties that
+#    passed in the baseline now have counterexamples (CK4/CK5 for M1, AP3 for
+#    M2, CK6 for M3, AP4 for M4). M2 must also be caught with --deliveries 1,
+#    so the proof does not lean on replay.
 # 4. Delete the copy, rerun the baseline, require identical verdicts, mapping
 #    FRESH and unchanged fingerprints.
 #
@@ -48,7 +52,7 @@ BASE_EXIT=$?
 grep -E "RESULT:|mapping status|EXHAUSTIVE_BOUNDED_PASS |COUNTEREXAMPLE |INCOMPLETE |explored states" "$EVIDENCE/baseline.log" | sed 's/^/  /'
 
 echo
-echo "== 2. Disposable copy with two broken guards"
+echo "== 2. Disposable copy with four broken guards"
 (cd "$ROOT" && git ls-files -z -co --exclude-standard | tar --null -T - -cf -) | tar -xf - -C "$COPY" || exit 2
 python3 -I - "$COPY" <<'PY' || exit 2
 import sys, pathlib
@@ -59,6 +63,11 @@ edits = [
      '.where(eq(orders.id, verified.payload.orderId))'),
     ("M2", "lib/admin/store-ops.ts",
      "        assertSnapshot(row, input.expected);\n", ""),
+    ("M3", "lib/commerce/checkout.ts",
+     '          .for("update", { of: cartItems });\n', ""),
+    ("M4", "lib/admin/owner-tools.ts",
+     "ops.perform(actor, name, input, { interactionId: approvedCallKey(ctx) })",
+     "ops.perform(actor, name, input)"),
 ]
 for label, rel, old, new in edits:
     path = root / rel
@@ -70,6 +79,7 @@ for label, rel, old, new in edits:
 PY
 diff -u "$ROOT/lib/commerce/checkout.ts" "$COPY/lib/commerce/checkout.ts" | sed 's/^/  /'
 diff -u "$ROOT/lib/admin/store-ops.ts" "$COPY/lib/admin/store-ops.ts" | sed 's/^/  /'
+diff -u "$ROOT/lib/admin/owner-tools.ts" "$COPY/lib/admin/owner-tools.ts" | sed 's/^/  /'
 
 echo
 echo "== 3. Unmodified checker on the broken copy"
@@ -109,13 +119,17 @@ def need(cond, text):
 drift = {f["file"] for f in x["mapping"]["files"] if not f["fresh"]}
 missing = {a["id"] for a in x["mapping"]["anchors"] if not a["found"]}
 need(broken_exit == 1, f"broken copy exits 1 (COUNTEREXAMPLE): got {broken_exit}")
-need(x["mapping"]["stale"] and {"lib/commerce/checkout.ts", "lib/admin/store-ops.ts"} <= drift,
+need(x["mapping"]["stale"] and {"lib/commerce/checkout.ts", "lib/admin/store-ops.ts", "lib/admin/owner-tools.ts"} <= drift,
      f"automatic drift detection: fingerprints changed for {sorted(drift)}")
-need({"C5_PAY_REQUIRES_NEW", "A3_SNAPSHOT_BOUND"} <= missing,
+need({"C5_PAY_REQUIRES_NEW", "A3_SNAPSHOT_BOUND", "C11_CART_ROW_LOCK", "A8_EXECUTION_KEY_PASSED"} <= missing,
      f"anchor-derived guards switched off: {sorted(missing)}")
 newly = sorted(p for p, v in vx.items() if v == "COUNTEREXAMPLE" and vb.get(p) != "COUNTEREXAMPLE")
 need({"CK4_LEGAL_ORDER_TRANSITIONS", "CK5_PAID_AT_MOST_ONCE"} <= set(newly), "M1 caught: CK4 and CK5 newly violated")
 need("AP3_APPLIED_MATCHES_SHOWN_SNAPSHOT" in newly, "M2 caught: AP3 newly violated")
+need("CK6_ONE_CHECKOUT_PER_CART" in newly, "M3 caught: CK6 newly violated (two orders from one cart)")
+need("AP4_APPLIED_AT_MOST_ONCE" in newly, "M4 caught: AP4 newly violated (replayed approval applies twice)")
+need(all(v == "EXHAUSTIVE_BOUNDED_PASS" for v in vb.values()) and base_exit == 0,
+     f"baseline is EXHAUSTIVE_BOUNDED_PASS on every property (exit {base_exit})")
 need(once["models"]["owner-approval"]["verdicts"]["AP3_APPLIED_MATCHES_SHOWN_SNAPSHOT"] == "COUNTEREXAMPLE",
      "M2 caught without the replay assumption (--deliveries 1): AP3 counterexample")
 print(f"  newly violated in broken copy: {newly}")

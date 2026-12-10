@@ -14,7 +14,7 @@ Every check runs on each invocation of `bin/verify-eve-commerce`. Use this map t
 | C03.2 | [build-and-boot](build-and-boot.md) | Server ready: catalog reads DB, eve sidecar healthy | live integration | PASS |
 | H01.1 to H01.6 | [storefront](storefront.md) | Root redirect, Thai/English shop, language redirect, product page data, 404 | behavioral | PASS |
 | H02.1 to H02.4 | [catalog-api](catalog-api.md) | `/api/catalog` payload, headers, search, 400, category filter | behavioral | PASS |
-| H03.1 to H03.9 | [checkout-and-payment](checkout-and-payment.md) | Add to cart, cart page, address refusal, order + stock + cart, pay page, pay, retry, tampered link, empty cart | behavioral + DB side effects | PASS |
+| H03.1 to H03.10 | [checkout-and-payment](checkout-and-payment.md) | Add to cart, cart page, address refusal, order + stock + cart, pay page, pay, retry, tampered link, empty cart, 6 parallel Place order posts give one order | behavioral + DB side effects | PASS |
 | H04.1 to H04.6 | [admin-boundary](admin-boundary.md) | `/admin` redirect, 401s, sign-in refusals, owner dashboard, role revocation 403 | behavioral + authz | PASS |
 | H05.1, H05.2 | [chat](chat.md) | Chat shell renders, agent backend healthy through Next | behavioral | PASS |
 | H05.3 | [chat](chat.md) | Live model chat turn | behavioral | NOT_RUN (no model key by policy) |

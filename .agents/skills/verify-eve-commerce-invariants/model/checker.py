@@ -28,7 +28,7 @@ from collections import deque
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SOURCE_MAP = os.path.join(HERE, "source-map.json")
-CHECKER_VERSION = "1.0.0"
+CHECKER_VERSION = "1.1.0"
 
 EXIT_PASS, EXIT_CEX, EXIT_USAGE, EXIT_STALE, EXIT_INCOMPLETE = 0, 1, 2, 3, 4
 
@@ -171,7 +171,9 @@ class CheckoutModel:
     State: (stock, price, price_changed, carts, added, inflight, orders)
       stock/price/price_changed: per product tuples
       carts/added: per shopper, per product quantity tuples
-      inflight: per shopper, tuple of cart snapshots read by createOrder
+      inflight: per shopper, tuple of cart snapshots read by createOrder. With
+        the cart_lock guard, a non-empty snapshot holds FOR UPDATE row locks on
+        its cart lines until its transaction ends.
       orders: tuple of (shopper, items, total, status, paid_count, links)
         items: tuple of (product, quantity, unit_price)
         links: (has_valid_link, has_expired_link). Payment tokens for one order
@@ -198,10 +200,11 @@ class CheckoutModel:
     WITNESSES = ("order_paid", "order_fulfilled", "order_cancelled",
                  "two_line_order", "pay_retry_ok", "expired_link_refused",
                  "cancelled_order_not_payable", "relink_refused_after_pay",
-                 "insufficient_stock_rollback", "empty_cart_refused")
+                 "insufficient_stock_rollback", "empty_cart_refused",
+                 "line_added_during_checkout_kept")
     BOUNDS = ("2 products (initial stock towel=2, sheet=1; prices 199 and 459 THB), "
               "2 shoppers adding 1 unit per add (A may add up to 2 towels and 1 sheet in total, B up to 1 of each), "
-              "addToCart refuses a cart line above current stock, "
+              "addToCart refuses a cart line above current stock and waits on a cart line locked by an in-flight checkout, "
               "<= 2 in-flight checkouts in total (any shoppers), <= 2 orders, any number of payment links "
               "and expiries per order (abstracted to has-valid / has-expired flags), "
               "unbounded payment retries (self-loops), paid counter saturates at 2")
@@ -231,17 +234,23 @@ class CheckoutModel:
         out = []
         P, S = self.PRODUCTS, self.SHOPPERS
         for s, shopper in enumerate(S):
+            locked = self._locked_lines(inflight[s])
             for p, product in enumerate(P):
-                # addToCart: refuses when cart line would exceed current stock
-                if added[s][p] < self.ADD_LIMIT[s][p]:
+                # addToCart: refuses when cart line would exceed current stock.
+                # Its UPDATE of a cart line locked by an in-flight checkout waits
+                # for that transaction; the later outcome is a separate add.
+                if added[s][p] < self.ADD_LIMIT[s][p] and p not in locked:
                     nq = carts[s][p] + 1
                     if nq <= stock[p]:
                         nc = self._set(carts, s, self._set(carts[s], p, nq))
                         na = self._set(added, s, self._set(added[s], p, added[s][p] + 1))
                         out.append((f"{shopper} adds 1 {product} to cart (cart {product}={nq})",
                                     (stock, price, changed, nc, na, inflight, orders), [], []))
-            # createOrder step 1: read cart lines (no lock, READ COMMITTED)
-            if sum(len(x) for x in inflight) < self.MAX_INFLIGHT:
+            # createOrder step 1: read cart lines. With cart_lock the read is
+            # SELECT ... FOR UPDATE OF cart_items: while another checkout of this
+            # cart holds its lines, the read waits (no step is enabled). Without
+            # it, an unlocked READ COMMITTED read.
+            if sum(len(x) for x in inflight) < self.MAX_INFLIGHT and not locked:
                 snap = tuple((p, carts[s][p], price[p]) for p in range(len(P)) if carts[s][p] > 0)
                 ni = self._set(inflight, s, tuple(sorted(inflight[s] + (snap,))))
                 desc = ", ".join(f"{P[p]}x{q}@{u / 100:.0f}" for p, q, u in snap) or "empty"
@@ -281,11 +290,15 @@ class CheckoutModel:
                     total = sum(u for _p, _q, u in snap)
                 nc = carts
                 if self.g["cart_cleared"]:
-                    nc = self._set(carts, s, tuple(0 for _ in P))
+                    # DELETE exactly the claimed lines (shopper and product IN lines)
+                    claimed = {p for p, _q, _u in snap}
+                    nc = self._set(carts, s, tuple(0 if p in claimed else carts[s][p] for p in range(len(P))))
                 order = (s, snap, total, "new", 0, (True, False))
                 witnesses = ["two_line_order"] if len(snap) > 1 else []
+                if any(nc[s]):
+                    witnesses.append("line_added_during_checkout_kept")
                 out.append((f"{shopper} order transaction commits: order #{len(orders) + 1} "
-                            f"total {total / 100:.0f} THB, stock -> {tuple(new_stock)}, cart cleared",
+                            f"total {total / 100:.0f} THB, stock -> {tuple(new_stock)}, claimed cart lines deleted",
                             (tuple(new_stock), price, changed, nc, added, ni, orders + (order,)), [], witnesses))
         for p, product in enumerate(P):
             if len(self.PRICES[p]) > 1 and not changed[p]:
@@ -295,6 +308,12 @@ class CheckoutModel:
         for o, order in enumerate(orders):
             out.extend(self._order_events(state, o, order))
         return out
+
+    def _locked_lines(self, snaps):
+        """Cart lines of one shopper locked by its in-flight checkouts."""
+        if not self.g["cart_lock"]:
+            return set()
+        return {p for snap in snaps for p, _q, _u in snap}
 
     def _order_events(self, state, o, order):
         stock, price, changed, carts, added, inflight, orders = state
@@ -432,7 +451,7 @@ class ApprovalModel:
     }
     WITNESSES = ("approved_write_applied", "stale_approval_refused",
                  "rejected_request", "revoked_owner_refused", "other_principal_refused",
-                 "denied_at_request", "replayed_execution_refused")
+                 "denied_at_request", "replayed_execution_refused", "replay_after_aba_refused")
     BOUNDS = ("1 product (price in {100,120} THB, stock 0..2, start price 100 stock 2), "
               "principals O (owner, requests from its last read, possibly stale), X (signed-in shopper, "
               "requests from current values), O2 (second owner, approves/rejects only), <= 2 write requests "
@@ -445,7 +464,8 @@ class ApprovalModel:
         self.g = guards
         self.MAX_EXECUTIONS = deliveries
         if deliveries == 1:
-            self.WITNESSES = tuple(w for w in self.WITNESSES if w != "replayed_execution_refused")
+            self.WITNESSES = tuple(w for w in self.WITNESSES
+                                   if w not in ("replayed_execution_refused", "replay_after_aba_refused"))
         self.BOUNDS = self.BOUNDS.replace("{deliveries}", str(deliveries)).replace(
             "{delivery_text}", "at-least-once delivery" if deliveries > 1 else "exactly-once delivery assumed")
 
@@ -551,6 +571,17 @@ class ApprovalModel:
                 out.append((f"{label}: role re-read FOR SHARE is not owner, OwnerRequired",
                             put((who, kind, snap, target, status, approver, execs + 1, apps, snap_ok, actor_ok)),
                             [], ["revoked_owner_refused"]))
+                return out
+            if self.g["interaction_unique"] and apps:
+                # owner_audit_log already holds this call's row (interaction id
+                # "<session>:<call>", unique index): the replay returns the
+                # recorded result and writes nothing, whatever the product is now.
+                witness = ["replayed_execution_refused"]
+                if not (self.g["snapshot_check"] and product != snap):
+                    witness.append("replay_after_aba_refused")
+                out.append((f"{label}: interaction already applied, returns the recorded result",
+                            put((who, kind, snap, target, status, approver, execs + 1, apps, snap_ok, actor_ok)),
+                            [], witness))
                 return out
             if self.g["snapshot_check"] and product != snap:
                 witness = ["replayed_execution_refused"] if apps else ["stale_approval_refused"]

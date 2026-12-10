@@ -1,4 +1,4 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { products } from "../db/schema/catalog.ts";
 import { cartItems, orderItems, orders, type OrderStatus } from "../db/schema/commerce.ts";
@@ -130,7 +130,11 @@ export function createCheckout<TSchema extends Record<string, unknown>>(db: Node
           })
           .from(cartItems)
           .innerJoin(products, eq(products.id, cartItems.productId))
-          .where(eq(cartItems.shopperId, shopperId));
+          .where(eq(cartItems.shopperId, shopperId))
+          .orderBy(cartItems.productId)
+          // Claim the cart: a concurrent Place order on this cart waits here, then
+          // finds the claimed rows deleted and gets EMPTY_CART (one cart, one order).
+          .for("update", { of: cartItems });
         if (lines.length === 0) {
           return fail("EMPTY_CART", "The cart is empty.");
         }
@@ -172,7 +176,8 @@ export function createCheckout<TSchema extends Record<string, unknown>>(db: Node
             unitPriceThbSatang: line.priceThbSatang,
           })),
         );
-        await tx.delete(cartItems).where(eq(cartItems.shopperId, shopperId));
+        // Delete exactly the claimed lines; a line added meanwhile stays in the cart.
+        await tx.delete(cartItems).where(and(eq(cartItems.shopperId, shopperId), inArray(cartItems.productId, lines.map((line) => line.productId))));
         const token = signPaymentLink(orderId, secret, { now, ttlSeconds });
         return ok({
           orderId,

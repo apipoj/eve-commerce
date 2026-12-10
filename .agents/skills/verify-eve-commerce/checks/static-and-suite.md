@@ -11,7 +11,7 @@ DB-backed tests skip themselves when `DATABASE_URL` is unset, so this check give
 | ID | Command | Literal expected result |
 | --- | --- | --- |
 | C02.1 | `pnpm typecheck` in the target root | Exit 0. |
-| C02.2 | `pnpm test` with `DATABASE_URL` and `DATABASE_URL_UNPOOLED` set to the disposable DB, and no other app secrets exported | Exit 0, and the `node --test` summary lines read `ℹ fail 0`, `ℹ skipped 0`, `ℹ cancelled 0`, `ℹ pass N` with N equal to `ℹ tests N` and greater than 0. There were 222 tests at dcab28c. |
+| C02.2 | `pnpm test` with `DATABASE_URL` and `DATABASE_URL_UNPOOLED` set to the disposable DB, and no other app secrets exported | Exit 0, and the `node --test` summary lines read `ℹ fail 0`, `ℹ skipped 0`, `ℹ cancelled 0`, `ℹ pass N` with N equal to `ℹ tests N` and greater than 0. There were 222 tests at dcab28c and 230 after apipoj/eve-commerce#7. |
 
 **Why parse the summary**: a run where every DB test skips also exits 0. Checking `skipped 0` proves the commerce, admin and catalog DB suites ran.
 

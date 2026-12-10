@@ -10,7 +10,7 @@ description: Verify apipoj/eve-commerce end to end from a cold start (disposable
 Covers four verification kinds for this repo:
 
 - **Static**: `pnpm typecheck` (`next typegen` + `tsc --noEmit`).
-- **Executable tests**: `pnpm test` (222 tests at `dcab28c`) against a disposable database, so the DB-backed suites in `lib/commerce/checkout.test.ts`, `lib/admin/store-ops.test.ts` and `lib/catalog/search.test.ts` run instead of skipping.
+- **Executable tests**: `pnpm test` (222 tests at `dcab28c`, 230 after apipoj/eve-commerce#7) against a disposable database, so the DB-backed suites in `lib/commerce/checkout.test.ts`, `lib/admin/store-ops.test.ts` and `lib/catalog/search.test.ts` run instead of skipping.
 - **Task acceptance on real entry points**: HTTP requests to the production server (`pnpm build`, then `next start`), checking literal status codes, headers, rendered domain content, and the resulting database rows.
 - **Failure detection**: a planted-bug control on a disposable copy (`bin/broken-variant-control`).
 
@@ -41,7 +41,7 @@ bash .agents/skills/verify-eve-commerce/bin/verify-eve-commerce
 What it does, in order:
 
 1. Starts `vec-<run>` (`postgres:17-alpine`, tmpfs data dir, `127.0.0.1::5432`, label `verify-eve-commerce.run=<run>`). It waits until `select 1` succeeds over TCP, not just until the container reports healthy.
-2. Runs `pnpm db:migrate` and `pnpm db:seed` on the empty database, then confirms readiness with SQL: migration count equals `migrations/postgres/meta/_journal.json`, the 7 commerce/admin tables and `auth_user.role` exist, and product count equals `catalogSeedProducts.length` with `cotton-bath-towel` at 19900 satang.
+2. Runs `pnpm db:migrate` and `pnpm db:seed` on the empty database, then confirms readiness with SQL: migration count equals `migrations/postgres/meta/_journal.json`, the 7 commerce/admin tables, `auth_user.role` and the unique `owner_audit_log.interaction_id` index exist, and product count equals `catalogSeedProducts.length` with `cotton-bath-towel` at 19900 satang.
 3. Runs `pnpm typecheck`, then `pnpm test` with `DATABASE_URL` pointing at the disposable database. It parses the `node --test` summary rather than trusting the exit code: `fail 0`, `skipped 0`, `cancelled 0`, `pass == tests`.
 4. Picks two free loopback ports and exports `EVE_NEXT_PRODUCTION_PORT` before `pnpm build`, because the `/eve/*` rewrite target is fixed at build time. It also sets `BETTER_AUTH_URL=https://verify-eve-commerce.invalid`, because production refuses loopback origins. Random per-run `PAYMENT_LINK_SECRET`, `BETTER_AUTH_SECRET` and `DEMO_OWNER_ACCESS_CODE` are generated, with `DEMO_OWNER_ENABLED=true`. `.next` and `.output` are removed first unless `--no-clean` is passed.
 5. Starts `node node_modules/next/dist/bin/next start --hostname 127.0.0.1` in its own process group. Ready means `/api/catalog?q=towel` returns 200 (the DB is reachable through the app) and `/eve/v1/health` reports `"status":"ready"` through Next.

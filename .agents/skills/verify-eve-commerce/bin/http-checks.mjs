@@ -275,6 +275,28 @@ async function checkout() {
     return { expected: "303 to /en/cart?error=The cart is empty., still 1 order", observed: `${res.status} ${loc} orders=${orders.length}`,
       pass: res.status === 303 && /error=The cart is empty/.test(loc) && orders.length === 1 };
   });
+  await check("H03.10", "Six parallel Place order posts on one cart create exactly one payable order", async () => {
+    const addId = actionId("app/shop/actions.ts", "addProductToCart");
+    const add = await fetch(BASE + `/en/shop/${PRODUCT}`, { method: "POST", redirect: "manual",
+      headers: { cookie, "Next-Action": addId, Accept: "text/x-component", "Content-Type": "text/plain;charset=UTF-8" },
+      body: JSON.stringify([PRODUCT, 1]) });
+    await add.text();
+    const ordersBefore = ordersFor().length;
+    const stockBefore = Number(sql(`select stock from products where id='${PRODUCT}'`));
+    const responses = await Promise.all(Array.from({ length: 6 }, () => placeOrder("99/9 Verify Demo Road, Bangkok 10110")));
+    const locations = responses.map((r) => decodeURIComponent(r.headers.get("location") ?? ""));
+    const paid = locations.filter((l) => /^\/en\/pay\/[A-Za-z0-9_%.-]+$/.test(l)).length;
+    const empty = locations.filter((l) => /error=The cart is empty/.test(l)).length;
+    const orders = ordersFor();
+    const created = orders.slice(ordersBefore);
+    const stockAfter = Number(sql(`select stock from products where id='${PRODUCT}'`));
+    const cart = Number(sql(`select count(*) from cart_items where shopper_id='${guest}'`));
+    const pass = add.status === 200 && responses.every((r) => r.status === 303) && paid === 1 && empty === 5 &&
+      created.length === 1 && created[0]?.split("|")[1] === "new" && created[0]?.split("|")[2] === "19900" &&
+      stockAfter === stockBefore - 1 && cart === 0;
+    return { expected: "6x 303: 1 to /en/pay/<token>, 5 to ?error=The cart is empty.; 1 new order of 19900; stock -1; cart empty",
+      observed: `add=${add.status} statuses=${responses.map((r) => r.status).join(",")} pay=${paid} empty=${empty}; new orders=${created.length} ${created.map((o) => o.split("|").slice(1, 3).join("|")).join(",")}; stock ${stockBefore}->${stockAfter}; cart rows=${cart}`, pass };
+  });
 }
 
 // ------------------------------------------------------------------ admin --

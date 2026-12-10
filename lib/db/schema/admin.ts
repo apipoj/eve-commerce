@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { check, index, integer, jsonb, pgTable, text, timestamp } from "drizzle-orm/pg-core";
+import { check, index, integer, jsonb, pgTable, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
 import { products } from "./catalog.ts";
 
 export const ownerAuditLog = pgTable("owner_audit_log", {
@@ -14,7 +14,11 @@ export const ownerAuditLog = pgTable("owner_audit_log", {
   status: text("status").notNull(),
   interactionId: text("interaction_id"),
   createdAt: timestamp("created_at", { precision: 3, withTimezone: true }).defaultNow().notNull(),
-}, (t) => [index("owner_audit_log_created_idx").on(t.createdAt.desc())]);
+}, (t) => [
+  index("owner_audit_log_created_idx").on(t.createdAt.desc()),
+  // One approved eve call applies at most once (AP4).
+  uniqueIndex("owner_audit_log_interaction_id_key").on(t.interactionId).where(sql`${t.interactionId} IS NOT NULL`),
+]);
 
 export type DiscountItem = { id: string; originalPriceSatang: number; salePriceSatang: number; };
 export const discounts = pgTable("discounts", {
