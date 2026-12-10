@@ -1,0 +1,300 @@
+#!/usr/bin/env bash
+# verify-eve-commerce: one-command cold-start verifier for apipoj/eve-commerce.
+#
+# Owns everything it starts: a disposable Postgres container (tmpfs data,
+# ephemeral loopback port, run label), the production Next.js server and its
+# eve sidecar (own process group, ephemeral loopback ports). Tears all of it
+# down on success, failure and interrupt; evidence stays in the evidence dir.
+#
+# Usage: verify-eve-commerce [--root DIR] [--evidence-dir DIR] [--no-clean] [--install]
+# Exit:  0 every required check PASS and teardown clean
+#        1 at least one check FAIL
+#        2 doctor blocked (prerequisite missing or unsafe environment)
+#        3 checks passed but teardown left owned state behind
+
+set -u -o pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT="$(cd "$SCRIPT_DIR/../../../.." && pwd)"
+RUN_ID="$(date -u +%Y%m%dT%H%M%SZ)-$$"
+EVIDENCE=""
+CLEAN=1
+INSTALL=0
+PUBLIC_ORIGIN="https://verify-eve-commerce.invalid"
+PG_IMAGE="postgres:17-alpine"
+
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --root) ROOT="$(cd "$2" && pwd)"; shift 2 ;;
+    --evidence-dir) EVIDENCE="$2"; shift 2 ;;
+    --no-clean) CLEAN=0; shift ;;
+    --install) INSTALL=1; shift ;;
+    -h|--help) sed -n '2,15p' "$0"; exit 0 ;;
+    *) echo "unknown argument: $1" >&2; exit 2 ;;
+  esac
+done
+
+EVIDENCE="${EVIDENCE:-${TMPDIR:-/tmp}}"
+case "$EVIDENCE" in */verify-eve-commerce/*) ;; *) EVIDENCE="${EVIDENCE%/}/verify-eve-commerce/$RUN_ID" ;; esac
+mkdir -p "$EVIDENCE" "$EVIDENCE/scratch"
+EVIDENCE="$(cd "$EVIDENCE" && pwd)"
+RESULTS="$EVIDENCE/results.tsv"
+LOG="$EVIDENCE/run.log"
+: > "$RESULTS"
+CONTAINER="vec-$RUN_ID"
+SERVER_PID=""
+APP_PORT=""
+EVE_PORT=""
+DOCTOR_BLOCKED=0
+OWN_EVE_STATE=0
+
+exec > >(tee -a "$LOG") 2>&1
+
+say() { printf '%s\n' "$*"; }
+phase() { printf '\n== %s\n' "$*"; }
+record() { # id status title expected observed
+  printf '%s\t%s\t%s\t%s\t%s\n' "$1" "$2" "$3" "$4" "$5" >> "$RESULTS"
+  printf '%-4s %s %s\n       expected: %s\n       observed: %s\n' "$2" "$1" "$3" "$4" "$5"
+}
+free_port() { node -e 'const s=require("net").createServer();s.listen(0,"127.0.0.1",()=>{console.log(s.address().port);s.close()})'; }
+psql_c() { docker exec "$CONTAINER" psql -h 127.0.0.1 -U postgres -d eve_commerce -AtX -v ON_ERROR_STOP=1 -c "$1"; }
+port_open() { (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null; }
+
+teardown() {
+  local status=0
+  phase "Teardown (owned state only)"
+  if [ -n "$SERVER_PID" ]; then
+    kill -TERM -- "-$SERVER_PID" 2>/dev/null
+    for _ in $(seq 1 30); do
+      pgrep -g "$SERVER_PID" >/dev/null 2>&1 || break
+      sleep 0.5
+    done
+    if pgrep -g "$SERVER_PID" >/dev/null 2>&1; then
+      say "server group $SERVER_PID still alive after 15s, sending KILL"
+      kill -KILL -- "-$SERVER_PID" 2>/dev/null
+      sleep 1
+    fi
+    pgrep -g "$SERVER_PID" >/dev/null 2>&1 && status=1
+  fi
+  for port in $APP_PORT $EVE_PORT; do
+    if port_open "$port"; then say "port $port still open"; status=1; fi
+  done
+  if docker ps -a -q --filter "label=verify-eve-commerce.run=$RUN_ID" | grep -q .; then
+    docker rm -f "$CONTAINER" >/dev/null 2>&1
+  fi
+  if docker ps -a -q --filter "label=verify-eve-commerce.run=$RUN_ID" | grep -q .; then
+    say "container $CONTAINER still present"; status=1
+  fi
+  rm -rf "$EVIDENCE/scratch"
+  if [ "$OWN_EVE_STATE" -eq 1 ]; then
+    rm -rf "$ROOT/.eve/.workflow-data"
+    [ -e "$ROOT/.eve/.workflow-data" ] && { say "could not remove owned $ROOT/.eve/.workflow-data"; status=1; }
+  fi
+  if [ "$status" -eq 0 ]; then
+    record T01 PASS "Owned server group, ports and container are gone" "no process in group, ports ${APP_PORT:-n/a}/${EVE_PORT:-n/a} closed, no container labelled $RUN_ID" "clean"
+  else
+    record T01 FAIL "Owned server group, ports and container are gone" "no owned process, port or container left" "leftovers reported above"
+  fi
+  return $status
+}
+
+finish() {
+  local code=$?
+  trap - EXIT INT TERM
+  teardown
+  local teardown_status=$?
+  local total pass fail notrun
+  total=$(awk -F'\t' 'NF' "$RESULTS" | wc -l | tr -d ' ')
+  pass=$(awk -F'\t' '$2=="PASS"' "$RESULTS" | wc -l | tr -d ' ')
+  fail=$(awk -F'\t' '$2=="FAIL"' "$RESULTS" | wc -l | tr -d ' ')
+  notrun=$(awk -F'\t' '$2=="NOT_RUN"' "$RESULTS" | wc -l | tr -d ' ')
+  phase "Summary"
+  say "run: $RUN_ID"
+  say "root: $ROOT"
+  say "revision: $(git -C "$ROOT" rev-parse HEAD 2>/dev/null || echo 'not a git checkout')$(git -C "$ROOT" status --porcelain 2>/dev/null | grep -q . && echo ' (dirty tree)')"
+  say "checks: $total recorded, $pass PASS, $fail FAIL, $notrun NOT_RUN"
+  if [ "$fail" -gt 0 ]; then
+    say "failed checks:"
+    awk -F'\t' '$2=="FAIL"{printf "  %s %s\n    expected: %s\n    observed: %s\n", $1, $3, $4, $5}' "$RESULTS"
+  fi
+  if [ "$notrun" -gt 0 ]; then
+    awk -F'\t' '$2=="NOT_RUN"{printf "  NOT_RUN %s %s (%s)\n", $1, $3, $5}' "$RESULTS"
+  fi
+  say "evidence: $EVIDENCE"
+  local exit_code=0
+  if [ "$DOCTOR_BLOCKED" -eq 1 ]; then exit_code=2
+  elif [ "$fail" -gt 0 ]; then exit_code=1
+  elif [ "$teardown_status" -ne 0 ]; then exit_code=3
+  fi
+  [ "$code" -ne 0 ] && [ "$exit_code" -eq 0 ] && exit_code=1
+  say "RESULT: $([ $exit_code -eq 0 ] && echo PASS || echo FAIL) exit=$exit_code"
+  exit $exit_code
+}
+trap finish EXIT
+trap 'say "interrupted"; exit 130' INT TERM
+
+say "verify-eve-commerce run $RUN_ID"
+say "root: $ROOT"
+say "evidence: $EVIDENCE"
+
+# ---------------------------------------------------------------- doctor ---
+phase "Doctor (read-only prerequisite checks)"
+block() { record D00 FAIL "Doctor: $1" "$2" "$3"; DOCTOR_BLOCKED=1; exit 2; }
+[ -f "$ROOT/package.json" ] && grep -q '"name": "eve-commerce"' "$ROOT/package.json" ||
+  block "repository root" "package.json named eve-commerce at $ROOT" "not found"
+case "$EVIDENCE" in "$ROOT"/*) block "evidence location" "evidence outside the repository" "$EVIDENCE is inside $ROOT" ;; esac
+for tool in docker node pnpm git curl; do
+  command -v "$tool" >/dev/null 2>&1 || block "tool $tool" "$tool on PATH" "missing"
+done
+docker info >/dev/null 2>&1 || block "docker daemon" "docker info succeeds" "daemon not reachable"
+NODE_MAJOR="$(node -p 'process.versions.node.split(".")[0]')"
+ENGINE="$(node -p "require('$ROOT/package.json').engines.node")"
+say "node $(node -v) (package engines: $ENGINE), pnpm $(pnpm -v), $(docker version --format 'docker {{.Server.Version}}')"
+node -e 'process.exit(process.features.typescript ? 0 : 1)' 2>/dev/null ||
+  block "node version" "node that runs .ts directly (22.18+, 23.6+; repo pins 24.x)" "$(node -v)"
+case "$ENGINE" in "$NODE_MAJOR".*) ;; *) say "WARN node $NODE_MAJOR differs from engines $ENGINE; continuing (recorded in evidence)" ;; esac
+ENV_FILES="$(cd "$ROOT" && ls -1 .env .env.local .env.development .env.development.local .env.production .env.production.local .env.test .env.test.local 2>/dev/null | tr '\n' ' ')"
+[ -z "$ENV_FILES" ] || block "env files" "no .env* files besides .env.example (they would leak real keys or a shared DATABASE_URL into the run)" "found: $ENV_FILES"
+if pgrep -f "$ROOT/.output/server/index.mjs" >/dev/null 2>&1; then
+  block "running app" "no eve server already running from $ROOT" "pid $(pgrep -f "$ROOT/.output/server/index.mjs" | tr '\n' ' ')"
+fi
+# The eve production sidecar keeps local workflow state in ROOT/.eve/.workflow-data
+# (eve 1.2.0 ignores WORKFLOW_LOCAL_DATA_DIR here). Never share someone's dev state.
+[ -e "$ROOT/.eve/.workflow-data" ] && block "eve workflow state" "no existing $ROOT/.eve/.workflow-data (the sidecar would share it)" "present; stop pnpm dev and move it aside, or use a fresh checkout"
+OWN_EVE_STATE=1
+if [ ! -d "$ROOT/node_modules" ] || [ "$INSTALL" -eq 1 ]; then
+  say "installing dependencies: pnpm install --frozen-lockfile --prefer-offline"
+  (cd "$ROOT" && pnpm install --frozen-lockfile --prefer-offline) > "$EVIDENCE/install.log" 2>&1 ||
+    block "dependencies" "pnpm install --frozen-lockfile succeeds" "see install.log"
+fi
+docker image inspect "$PG_IMAGE" >/dev/null 2>&1 || docker pull -q "$PG_IMAGE" >/dev/null ||
+  block "postgres image" "$PG_IMAGE available" "pull failed"
+record D00 PASS "Doctor: tools, daemon, root, no env files, no running app" "all prerequisites present" "node $(node -v), $(pnpm -v | sed 's/^/pnpm /'), docker ok, root ok"
+
+# ------------------------------------------------------- disposable database ---
+phase "Disposable Postgres (owned container $CONTAINER)"
+docker run -d --rm --name "$CONTAINER" --label "verify-eve-commerce.run=$RUN_ID" \
+  --tmpfs /var/lib/postgresql/data:rw \
+  -e POSTGRES_DB=eve_commerce -e POSTGRES_USER=postgres -e POSTGRES_PASSWORD=postgres \
+  -p 127.0.0.1::5432 "$PG_IMAGE" >/dev/null || { record C01.1 FAIL "Start disposable Postgres" "container starts" "docker run failed"; exit 1; }
+DB_PORT="$(docker port "$CONTAINER" 5432/tcp | head -1 | sed 's/.*://')"
+READY=0
+for _ in $(seq 1 120); do
+  if psql_c 'select 1' >/dev/null 2>&1 && port_open "$DB_PORT"; then READY=1; break; fi
+  sleep 0.5
+done
+if [ "$READY" -ne 1 ]; then
+  record C01.1 FAIL "Disposable Postgres accepts SQL over TCP" "select 1 over 127.0.0.1 within 60s" "not ready"; exit 1
+fi
+record C01.1 PASS "Disposable Postgres accepts SQL over TCP" "select 1 on 127.0.0.1:<ephemeral> from an empty tmpfs data dir" "ready on 127.0.0.1:$DB_PORT"
+export DATABASE_URL="postgres://postgres:postgres@127.0.0.1:$DB_PORT/eve_commerce"
+export DATABASE_URL_UNPOOLED="$DATABASE_URL"
+for var in ANTHROPIC_API_KEY AI_GATEWAY_API_KEY LINQ_CONNECTOR LINQ_PHONE_NUMBER AGENTCARD_CLIENT_ID \
+  AGENTCARD_CLIENT_SECRET AGENTCARD_WEBHOOK_SECRET KERNEL_API_KEY BLOB_STORE_ID BLOB_READ_WRITE_TOKEN \
+  INDEXABLE EVEY_LOCAL_PHONE_AUTH VERCEL VERCEL_ENV VERCEL_URL VERCEL_BRANCH_URL VERCEL_PROJECT_ID \
+  VERCEL_PROJECT_PRODUCTION_URL PAYMENT_LINK_SECRET BETTER_AUTH_SECRET BETTER_AUTH_URL \
+  DEMO_OWNER_ENABLED DEMO_OWNER_ACCESS_CODE EVE_NEXT_PRODUCTION_PORT EVE_NEXT_PRODUCTION_ORIGIN NODE_ENV; do
+  unset "$var"
+done
+
+phase "Migrations and seed from an empty database"
+JOURNAL_COUNT="$(node -p "require('$ROOT/migrations/postgres/meta/_journal.json').entries.length")"
+if (cd "$ROOT" && pnpm db:migrate) > "$EVIDENCE/migrate.log" 2>&1; then
+  APPLIED="$(psql_c 'select count(*) from drizzle.__drizzle_migrations' 2>&1)"
+  TABLES="$(psql_c "select count(*) from information_schema.tables where table_schema='public' and table_name in ('products','cart_items','orders','order_items','owner_audit_log','discounts','auth_user')" 2>&1)"
+  ROLECOL="$(psql_c "select count(*) from information_schema.columns where table_name='auth_user' and column_name='role'" 2>&1)"
+  if [ "$APPLIED" = "$JOURNAL_COUNT" ] && [ "$TABLES" = "7" ] && [ "$ROLECOL" = "1" ]; then
+    record C01.2 PASS "Migrations applied and schema usable" "$JOURNAL_COUNT migrations recorded, 7 commerce/admin tables, auth_user.role" "migrations=$APPLIED tables=$TABLES role_column=$ROLECOL"
+  else
+    record C01.2 FAIL "Migrations applied and schema usable" "$JOURNAL_COUNT migrations recorded, 7 commerce/admin tables, auth_user.role" "migrations=$APPLIED tables=$TABLES role_column=$ROLECOL"
+  fi
+else
+  record C01.2 FAIL "Migrations applied and schema usable" "pnpm db:migrate exit 0" "exit nonzero, see migrate.log"
+fi
+SEED_COUNT="$(node --input-type=module -e "const m=await import('$ROOT/lib/catalog/seed-data.ts');console.log(m.catalogSeedProducts.length)" 2>/dev/null || echo "?")"
+if (cd "$ROOT" && pnpm db:seed) > "$EVIDENCE/seed.log" 2>&1; then
+  PRODUCTS="$(psql_c 'select count(*) from products' 2>&1)"
+  TOWEL="$(psql_c "select sku||'|'||price_thb_satang from products where id='cotton-bath-towel'" 2>&1)"
+  if [ "$PRODUCTS" = "$SEED_COUNT" ] && [ "$PRODUCTS" -gt 0 ] 2>/dev/null && [ "$TOWEL" = "HG-001|19900" ]; then
+    record C01.3 PASS "Seed loads the demo catalog" "$SEED_COUNT products, cotton-bath-towel HG-001 at 19900 satang" "products=$PRODUCTS towel=$TOWEL"
+  else
+    record C01.3 FAIL "Seed loads the demo catalog" "$SEED_COUNT products, cotton-bath-towel HG-001 at 19900 satang" "products=$PRODUCTS towel=$TOWEL"
+  fi
+else
+  record C01.3 FAIL "Seed loads the demo catalog" "pnpm db:seed exit 0" "exit nonzero, see seed.log"
+fi
+
+# ------------------------------------------------------- static and suite ---
+phase "Static check: pnpm typecheck"
+if (cd "$ROOT" && pnpm typecheck) > "$EVIDENCE/typecheck.log" 2>&1; then
+  record C02.1 PASS "pnpm typecheck" "exit 0 (next typegen + tsc --noEmit)" "exit 0"
+else
+  record C02.1 FAIL "pnpm typecheck" "exit 0 (next typegen + tsc --noEmit)" "exit $? ; tail: $(tail -3 "$EVIDENCE/typecheck.log" | tr '\n' ' ')"
+fi
+
+phase "Unit and DB-backed suite: pnpm test (DATABASE_URL = disposable DB)"
+(cd "$ROOT" && pnpm test) > "$EVIDENCE/test.log" 2>&1
+TEST_EXIT=$?
+t_val() { grep -E "^ℹ $1 [0-9]+" "$EVIDENCE/test.log" | tail -1 | awk '{print $3}'; }
+T_TESTS="$(t_val tests)"; T_PASS="$(t_val pass)"; T_FAIL="$(t_val fail)"; T_SKIP="$(t_val skipped)"; T_CANCEL="$(t_val cancelled)"
+OBS="exit=$TEST_EXIT tests=${T_TESTS:-?} pass=${T_PASS:-?} fail=${T_FAIL:-?} skipped=${T_SKIP:-?} cancelled=${T_CANCEL:-?}"
+if [ "$TEST_EXIT" -eq 0 ] && [ -n "$T_TESTS" ] && [ "$T_TESTS" -gt 0 ] && [ "$T_PASS" = "$T_TESTS" ] && [ "$T_FAIL" = "0" ] && [ "$T_SKIP" = "0" ] && [ "$T_CANCEL" = "0" ]; then
+  record C02.2 PASS "pnpm test against the disposable DB" "exit 0, fail 0, skipped 0 (DB-backed tests run, not skip), pass == tests" "$OBS"
+else
+  record C02.2 FAIL "pnpm test against the disposable DB" "exit 0, fail 0, skipped 0 (DB-backed tests run, not skip), pass == tests" "$OBS; failing: $(grep -E '^✖' "$EVIDENCE/test.log" | head -5 | tr '\n' ' ')"
+fi
+
+# ------------------------------------------------------------ build + boot ---
+phase "Production build (eve build + next build) with isolated ports"
+APP_PORT="$(free_port)"
+EVE_PORT="$(free_port)"
+while [ "$EVE_PORT" = "$APP_PORT" ]; do EVE_PORT="$(free_port)"; done
+export EVE_NEXT_PRODUCTION_PORT="$EVE_PORT"       # baked into the /eve rewrite at build time
+export BETTER_AUTH_URL="$PUBLIC_ORIGIN"           # production refuses loopback origins
+export PAYMENT_LINK_SECRET="$(node -p 'require("crypto").randomBytes(32).toString("hex")')"
+export BETTER_AUTH_SECRET="$(node -p 'require("crypto").randomBytes(32).toString("hex")')"
+export DEMO_OWNER_ENABLED=true
+export DEMO_OWNER_ACCESS_CODE="vec-$(node -p 'require("crypto").randomBytes(12).toString("hex")')"
+export NEXT_TELEMETRY_DISABLED=1
+if [ "$CLEAN" -eq 1 ]; then
+  say "cold build: removing build outputs $ROOT/.next and $ROOT/.output (gitignored)"
+  rm -rf "$ROOT/.next" "$ROOT/.output"
+fi
+BUILD_OK=0
+if (cd "$ROOT" && pnpm build) > "$EVIDENCE/build.log" 2>&1; then
+  BUILD_OK=1
+  record C03.1 PASS "pnpm build (eve build && next build)" "exit 0" "exit 0, eve sidecar port $EVE_PORT baked into rewrites"
+else
+  record C03.1 FAIL "pnpm build (eve build && next build)" "exit 0" "exit nonzero; tail: $(tail -5 "$EVIDENCE/build.log" | tr '\n' ' ')"
+fi
+
+if [ "$BUILD_OK" -eq 1 ]; then
+  phase "Boot the real Next.js server on 127.0.0.1:$APP_PORT (eve sidecar 127.0.0.1:$EVE_PORT)"
+  set -m
+  (cd "$ROOT" && exec node node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port "$APP_PORT") > "$EVIDENCE/server.log" 2>&1 &
+  SERVER_PID=$!
+  set +m
+  say "server process group: $SERVER_PID"
+  BOOTED=0
+  for _ in $(seq 1 180); do
+    if curl -fsS -o /dev/null "http://127.0.0.1:$APP_PORT/api/catalog?q=towel" 2>/dev/null &&
+       curl -fsS "http://127.0.0.1:$APP_PORT/eve/v1/health" 2>/dev/null | grep -q '"status":"ready"'; then
+      BOOTED=1; break
+    fi
+    kill -0 "$SERVER_PID" 2>/dev/null || break
+    sleep 0.5
+  done
+  if [ "$BOOTED" -eq 1 ]; then
+    record C03.2 PASS "Server ready: catalog reads the DB and eve sidecar is healthy" "/api/catalog 200 and /eve/v1/health ready within 90s" "ready on 127.0.0.1:$APP_PORT"
+    phase "HTTP entry points against the running app"
+    VEC_BASE="http://127.0.0.1:$APP_PORT" VEC_ROOT="$ROOT" VEC_CONTAINER="$CONTAINER" VEC_ORIGIN="$PUBLIC_ORIGIN" \
+      VEC_OWNER_CODE="$DEMO_OWNER_ACCESS_CODE" VEC_RESULTS="$RESULTS" node "$SCRIPT_DIR/http-checks.mjs" ||
+      say "http-checks reported failures"
+  else
+    record C03.2 FAIL "Server ready: catalog reads the DB and eve sidecar is healthy" "/api/catalog 200 and /eve/v1/health ready within 90s" "not ready; server.log tail: $(tail -5 "$EVIDENCE/server.log" | tr '\n' ' ')"
+  fi
+else
+  record C03.2 NOT_RUN "Server boot and HTTP checks" "build succeeds first" "blocked by C03.1"
+fi
+record H05.3 NOT_RUN "Live model chat turn" "a Captain-approved model key" "no model key by policy (.env.example); chat shell and agent health are covered by H05.1/H05.2"
+exit 0

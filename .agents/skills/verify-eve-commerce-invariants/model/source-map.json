@@ -1,0 +1,234 @@
+{
+  "schema": 1,
+  "reviewed_revision": "dcab28c1b4838f3f9fecd8a2a561ac3e8416d66d",
+  "reviewed_on": "2026-12-10",
+  "dependency_pins": [
+    {
+      "id": "DEP_EVE",
+      "file": "package.json",
+      "literal": "\"eve\": \"1.2.0\"",
+      "why": "Approval decision recording and single execution per approved tool call are eve runtime behavior (eve 1.2.0), assumed, not verified here."
+    }
+  ],
+  "files": {
+    "lib/admin/approval.ts": "3d36cc5379045006b96b0db9c4193f862dda80720b3d7c31300db2e75ecae66e",
+    "lib/admin/identity.ts": "676e40f2fc8a2e72981aaff47a2cdd59488e7ba856014831deeeb034cf30ad91",
+    "lib/admin/owner-tools.ts": "f1a8f87c2a93e4259019960b2e8a0d84d5a69509dd7042454e93d4a15df12481",
+    "lib/admin/store-input.ts": "4c1c035386c01ad7f698f89ea66fabb7197d1fa5c07c9686a4ddb703c95cacf1",
+    "lib/admin/store-ops.ts": "d40ccdf92a6d24e6e41b12541d81430306f5c210b3b8ec1da69759ea6a3fd581",
+    "lib/commerce/checkout.ts": "64e7e09bb395ddb2136ab24a0bcc8975ead8fbd283b2f6aedbebf01db1504d5a",
+    "lib/commerce/payment-link.ts": "fb968a56b8bd2c1bdc89a3fe9052c99dade54857e1c40546ce997b6b82db9445",
+    "lib/db/schema/commerce.ts": "7b08ac157ef36804917764d14a15e9e548d9e8f6e3df22a0134dec5cde384f31"
+  },
+  "anchors": [
+    {
+      "id": "C1_STOCK_GUARD",
+      "model": "checkout",
+      "drives": "stock_guard",
+      "file": "lib/commerce/checkout.ts",
+      "symbol": "createOrder",
+      "scope_start": "async function createOrder(",
+      "scope_end": "async function getOrder(",
+      "literal": ".where(and(eq(products.id, line.productId), sql`${products.stock} >= ${line.quantity}`))",
+      "transition": "checkout_commit: conditional stock decrement per line"
+    },
+    {
+      "id": "C2_TOTAL_FROM_LINES",
+      "model": "checkout",
+      "drives": "total_uses_quantity",
+      "file": "lib/commerce/checkout.ts",
+      "symbol": "createOrder",
+      "scope_start": "async function createOrder(",
+      "scope_end": "async function getOrder(",
+      "literal": "(sum, line) => sum + line.priceThbSatang * line.quantity,",
+      "transition": "checkout_commit: order total = sum(unit price x quantity) of the lines read"
+    },
+    {
+      "id": "C3_ATOMIC_ORDER_TX",
+      "model": "checkout",
+      "drives": "order_tx_rollback",
+      "file": "lib/commerce/checkout.ts",
+      "symbol": "createOrder",
+      "scope_start": "async function createOrder(",
+      "scope_end": "async function getOrder(",
+      "literal": "throw new StockError(line.productId, line.nameEn, line.stock);",
+      "transition": "checkout_commit: any failed line rolls back the whole order transaction"
+    },
+    {
+      "id": "C4_CART_CLEARED",
+      "model": "checkout",
+      "drives": "cart_cleared",
+      "file": "lib/commerce/checkout.ts",
+      "symbol": "createOrder",
+      "scope_start": "async function createOrder(",
+      "scope_end": "async function getOrder(",
+      "literal": "await tx.delete(cartItems).where(eq(cartItems.shopperId, shopperId));",
+      "transition": "checkout_commit: delete every current cart row of the shopper"
+    },
+    {
+      "id": "C5_PAY_REQUIRES_NEW",
+      "model": "checkout",
+      "drives": "pay_requires_new",
+      "file": "lib/commerce/checkout.ts",
+      "symbol": "markOrderPaidByToken",
+      "scope_start": "async function markOrderPaidByToken(",
+      "scope_end": "async function getProduct(",
+      "literal": ".where(and(eq(orders.id, verified.payload.orderId), eq(orders.status, \"new\")))",
+      "transition": "pay: conditional UPDATE status new -> paid"
+    },
+    {
+      "id": "C6_PAY_RETRY_IDEMPOTENT",
+      "model": "checkout",
+      "drives": "pay_retry_ok",
+      "file": "lib/commerce/checkout.ts",
+      "symbol": "markOrderPaidByToken",
+      "scope_start": "async function markOrderPaidByToken(",
+      "scope_end": "async function getProduct(",
+      "literal": "if (order.status === \"paid\" || order.status === \"fulfilled\") return ok(order);",
+      "transition": "pay: retry on a paid/fulfilled order returns ok without a second transition"
+    },
+    {
+      "id": "C7_LINK_ONLY_UNPAID",
+      "model": "checkout",
+      "drives": "relink_requires_new",
+      "file": "lib/commerce/checkout.ts",
+      "symbol": "getPaymentLink",
+      "scope_start": "async function getPaymentLink(",
+      "scope_end": "async function readOrderByPaymentToken(",
+      "literal": "if (order.status !== \"new\") {",
+      "transition": "relink: a fresh payment link is issued only for an unpaid (new) order"
+    },
+    {
+      "id": "C8_LINK_EXPIRY",
+      "model": "checkout",
+      "drives": "link_expiry",
+      "file": "lib/commerce/payment-link.ts",
+      "symbol": "verifyPaymentLink",
+      "scope_start": "export function verifyPaymentLink(",
+      "scope_end": null,
+      "literal": "if (payload.exp <= nowSeconds) return { ok: false, reason: \"expired\" };",
+      "transition": "pay: an expired link is refused"
+    },
+    {
+      "id": "C9_OWNER_ORDER_TRANSITION",
+      "model": "checkout",
+      "drives": "owner_transition_guard",
+      "file": "lib/admin/store-ops.ts",
+      "symbol": "createStoreOps.perform (orderId branch)",
+      "scope_start": "} else if (\"orderId\" in input) {",
+      "scope_end": "} else {",
+      "literal": "}).where(and(eq(orders.id, row.id), eq(orders.status, required))).returning();",
+      "transition": "owner_cancel / owner_fulfil: conditional UPDATE from the required status"
+    },
+    {
+      "id": "C9B_OWNER_REQUIRED_STATUS",
+      "model": "checkout",
+      "drives": "owner_transition_guard",
+      "file": "lib/admin/store-ops.ts",
+      "symbol": "createStoreOps.perform (orderId branch)",
+      "scope_start": "} else if (\"orderId\" in input) {",
+      "scope_end": "} else {",
+      "literal": "const required = input.action === \"fulfil\" ? \"paid\" : \"new\";",
+      "transition": "owner_cancel requires new, owner_fulfil requires paid"
+    },
+    {
+      "id": "C10_CANCEL_RETURNS_STOCK",
+      "model": "checkout",
+      "drives": "cancel_returns_stock",
+      "file": "lib/admin/store-ops.ts",
+      "symbol": "createStoreOps.perform (orderId branch)",
+      "scope_start": "} else if (\"orderId\" in input) {",
+      "scope_end": "} else {",
+      "literal": "stock: sql`least(10000, ${products.stock} + ${line.quantity})`",
+      "transition": "owner_cancel: return each line quantity to stock (capped at 10000)"
+    },
+    {
+      "id": "A1_APPROVER_IS_INITIATOR",
+      "model": "approval",
+      "drives": "approver_bound_to_initiator",
+      "file": "lib/admin/identity.ts",
+      "symbol": "ownerActor",
+      "scope_start": "export function ownerActor(",
+      "scope_end": null,
+      "literal": "auth.current?.principalId !== auth.initiator?.principalId) return null;",
+      "transition": "execute: the approving (current) principal must be the initiating owner"
+    },
+    {
+      "id": "A1B_OWNER_PRINCIPAL",
+      "model": "approval",
+      "drives": "owner_principal_required",
+      "file": "lib/admin/identity.ts",
+      "symbol": "isOwnerPrincipal",
+      "scope_start": "export function isOwnerPrincipal(",
+      "scope_end": "export function ownerActor(",
+      "literal": "principal.attributes?.role === \"owner\" &&",
+      "transition": "request / execute: only an owner principal authenticated by better-auth-owner counts"
+    },
+    {
+      "id": "A2_ROLE_RECHECK_IN_TX",
+      "model": "approval",
+      "drives": "role_recheck",
+      "file": "lib/admin/store-ops.ts",
+      "symbol": "createStoreOps.perform",
+      "scope_start": "async function perform<",
+      "scope_end": "return { perform };",
+      "literal": "if (actor?.role !== \"owner\" || !ownerRoleEnabled(actorId, config)) throw new OwnerRequired();",
+      "transition": "execute: role is re-read (FOR SHARE) inside the write transaction"
+    },
+    {
+      "id": "A3_SNAPSHOT_BOUND",
+      "model": "approval",
+      "drives": "snapshot_check",
+      "file": "lib/admin/store-ops.ts",
+      "symbol": "createStoreOps.perform (productId branch)",
+      "scope_start": "if (\"productId\" in input) {",
+      "scope_end": "} else if (\"orderId\" in input) {",
+      "literal": "assertSnapshot(row, input.expected);",
+      "transition": "execute: current product row must equal the snapshot shown in the approval"
+    },
+    {
+      "id": "A4_PRODUCT_CAS",
+      "model": "approval",
+      "drives": null,
+      "file": "lib/admin/store-ops.ts",
+      "symbol": "createStoreOps.perform change()",
+      "scope_start": "async function change(",
+      "scope_end": "if (\"productId\" in input) {",
+      "literal": ".where(productCas(row)).returning();",
+      "transition": "execute: compare-and-set on the locked row (justifies the atomic execute step)"
+    },
+    {
+      "id": "A5_EXECUTE_REQUIRES_ACTOR",
+      "model": "approval",
+      "drives": "execute_requires_actor",
+      "file": "lib/admin/owner-tools.ts",
+      "symbol": "createOwnerTools.write().execute",
+      "scope_start": "async execute(input, ctx) {",
+      "scope_end": "async function readOwner(",
+      "literal": "if (!actor) throw new OwnerRequired();",
+      "transition": "execute: no owner actor, no write"
+    },
+    {
+      "id": "A6_POLICY_DRY_RUN",
+      "model": "approval",
+      "drives": "policy_dry_run",
+      "file": "lib/admin/owner-tools.ts",
+      "symbol": "createOwnerTools.write().approval.request",
+      "scope_start": "approval: {",
+      "scope_end": "async execute(input, ctx) {",
+      "literal": "await ops.perform(actor, name, toolInput, { dryRun: true });",
+      "transition": "request: dry-run checks role and snapshot before asking the owner"
+    },
+    {
+      "id": "A7_POLICY_DENIES_ON_ERROR",
+      "model": "approval",
+      "drives": "policy_dry_run",
+      "file": "lib/admin/approval.ts",
+      "symbol": "ownerApprovalPolicy",
+      "scope_start": "export async function ownerApprovalPolicy(",
+      "scope_end": null,
+      "literal": "return { type: \"denied\" as const, reason: denialReason(error) };",
+      "transition": "request: a failed dry-run denies instead of asking"
+    }
+  ]
+}

@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# verify-eve-commerce-invariants: exhaustive bounded model check of the
+# checkout-money and owner-approval invariants, with source-mapping drift check.
+#
+# Usage: verify-eve-commerce-invariants [--root DIR] [--evidence-dir DIR]
+#                                       [--model all|checkout|approval]
+#                                       [--max-states N] [--deliveries 1|2] [--witness-traces]
+# Exit (from model/checker.py):
+#   0 EXHAUSTIVE_BOUNDED_PASS   1 COUNTEREXAMPLE   2 usage/prerequisite error
+#   3 STALE_MAPPING (no counterexample)   4 INCOMPLETE (cap hit or witness unreached)
+
+set -u -o pipefail
+SKILL_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+ROOT="$(cd "$SKILL_DIR/../../.." && pwd)"
+EVIDENCE=""
+PASS_ARGS=()
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --root) ROOT="$(cd "$2" && pwd)"; shift 2 ;;
+    --evidence-dir) EVIDENCE="$2"; shift 2 ;;
+    --model|--max-states|--deliveries) PASS_ARGS+=("$1" "$2"); shift 2 ;;
+    --witness-traces) PASS_ARGS+=("$1"); shift ;;
+    -h|--help) sed -n '2,10p' "$0"; exit 0 ;;
+    *) echo "unknown argument: $1" >&2; exit 2 ;;
+  esac
+done
+
+command -v python3 >/dev/null 2>&1 || { echo "doctor: python3 is required (standard library only)"; exit 2; }
+python3 -c 'import sys; sys.exit(0 if sys.version_info >= (3, 9) else 1)' ||
+  { echo "doctor: python3 >= 3.9 required, found $(python3 -V)"; exit 2; }
+STAMP="$(date -u +%Y%m%dT%H%M%SZ)-$$"
+EVIDENCE="${EVIDENCE:-${TMPDIR:-/tmp}}"
+EVIDENCE="${EVIDENCE%/}/verify-eve-commerce-invariants/$STAMP"
+mkdir -p "$EVIDENCE"
+
+echo "revision: $(git -C "$ROOT" rev-parse HEAD 2>/dev/null || echo 'not a git checkout')$(git -C "$ROOT" status --porcelain -- lib package.json 2>/dev/null | grep -q . && echo ' (covered paths dirty)')"
+python3 -I "$SKILL_DIR/model/checker.py" --root "$ROOT" --json "$EVIDENCE/result.json" ${PASS_ARGS[@]+"${PASS_ARGS[@]}"} | tee "$EVIDENCE/checker.log"
+CODE=${PIPESTATUS[0]}
+echo "evidence: $EVIDENCE"
+exit "$CODE"
