@@ -11,6 +11,10 @@ Verify checks for this repo:
 - `pnpm typecheck`
 - `pnpm test`
 - UI PRs: before and after screenshots from the running app of each changed screen, at desktop and mobile sizes.
+- `bash .agents/skills/verify-eve-commerce/bin/verify-eve-commerce`: one cold-start command that runs typecheck, the full test suite on a disposable database, a production build and the real HTTP entry points (storefront, catalog API, cart, checkout and demo payment, owner admin boundary, chat backend, crawler files). See `.agents/skills/verify-eve-commerce/SKILL.md`.
+- Changes to checkout, payment links, orders or owner approvals: `bash .agents/skills/verify-eve-commerce-invariants/bin/verify-eve-commerce-invariants` (exhaustive bounded model check with source fingerprints). See `.agents/skills/verify-eve-commerce-invariants/SKILL.md`.
+
+When a PR changes code a verify skill covers, update the skill in the same PR.
 
 ## 2. `no-mistakes` is required for high-risk changes only
 

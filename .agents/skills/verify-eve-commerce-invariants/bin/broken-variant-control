@@ -1,0 +1,128 @@
+#!/usr/bin/env bash
+# broken-variant-control: prove the invariant checker detects real code changes.
+#
+# 1. Baseline on the real root (verdict per property, mapping FRESH).
+# 2. Disposable copy of the tree; break two mapped guards in the COPY only:
+#      M1 lib/commerce/checkout.ts markOrderPaidByToken: drop the
+#         eq(orders.status, "new") guard from the paid UPDATE
+#      M2 lib/admin/store-ops.ts perform: delete assertSnapshot(row, input.expected)
+# 3. Run the unmodified checker on the copy. Require: exit 1, STALE_MAPPING
+#    with drift on both files (automatic detection), anchors C5 and A3 missing
+#    (anchor-derived guards switched off), and properties that passed in the
+#    baseline now have counterexamples (CK4/CK5 for M1, AP3 for M2). M2 must
+#    also be caught with --deliveries 1, so the proof does not lean on replay.
+# 4. Delete the copy, rerun the baseline, require identical verdicts, mapping
+#    FRESH and unchanged fingerprints.
+#
+# Usage: broken-variant-control [--root DIR] [--evidence-dir DIR]
+# Exit:  0 control behaved as expected, 1 it did not, 2 setup error
+
+set -u -o pipefail
+SKILL_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+ROOT="$(cd "$SKILL_DIR/../../.." && pwd)"
+EVIDENCE=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --root) ROOT="$(cd "$2" && pwd)"; shift 2 ;;
+    --evidence-dir) EVIDENCE="$2"; shift 2 ;;
+    -h|--help) sed -n '2,20p' "$0"; exit 0 ;;
+    *) echo "unknown argument: $1" >&2; exit 2 ;;
+  esac
+done
+STAMP="$(date -u +%Y%m%dT%H%M%SZ)-$$"
+EVIDENCE="${EVIDENCE:-${TMPDIR:-/tmp}}"
+EVIDENCE="${EVIDENCE%/}/verify-eve-commerce-invariants-control/$STAMP"
+mkdir -p "$EVIDENCE"
+COPY="$(mktemp -d "${TMPDIR:-/tmp}/vei-broken.XXXXXX")"
+trap '[ -n "${COPY:-}" ] && rm -rf "$COPY"' EXIT INT TERM
+CHECKER=(python3 -I "$SKILL_DIR/model/checker.py")
+
+echo "invariants broken-variant-control $STAMP"
+echo "root: $ROOT"
+echo "evidence: $EVIDENCE"
+
+echo
+echo "== 1. Baseline on the real root"
+"${CHECKER[@]}" --root "$ROOT" --json "$EVIDENCE/baseline.json" > "$EVIDENCE/baseline.log" 2>&1
+BASE_EXIT=$?
+grep -E "RESULT:|mapping status|EXHAUSTIVE_BOUNDED_PASS |COUNTEREXAMPLE |INCOMPLETE |explored states" "$EVIDENCE/baseline.log" | sed 's/^/  /'
+
+echo
+echo "== 2. Disposable copy with two broken guards"
+(cd "$ROOT" && git ls-files -z -co --exclude-standard | tar --null -T - -cf -) | tar -xf - -C "$COPY" || exit 2
+python3 -I - "$COPY" <<'PY' || exit 2
+import sys, pathlib
+root = pathlib.Path(sys.argv[1])
+edits = [
+    ("M1", "lib/commerce/checkout.ts",
+     '.where(and(eq(orders.id, verified.payload.orderId), eq(orders.status, "new")))',
+     '.where(eq(orders.id, verified.payload.orderId))'),
+    ("M2", "lib/admin/store-ops.ts",
+     "        assertSnapshot(row, input.expected);\n", ""),
+]
+for label, rel, old, new in edits:
+    path = root / rel
+    text = path.read_text(encoding="utf-8")
+    if text.count(old) != 1:
+        sys.exit(f"{label}: expected exactly one match in {rel}, found {text.count(old)}")
+    path.write_text(text.replace(old, new), encoding="utf-8")
+    print(f"  {label}: {rel}: removed {old.strip()!r}" + (f" -> {new!r}" if new else ""))
+PY
+diff -u "$ROOT/lib/commerce/checkout.ts" "$COPY/lib/commerce/checkout.ts" | sed 's/^/  /'
+diff -u "$ROOT/lib/admin/store-ops.ts" "$COPY/lib/admin/store-ops.ts" | sed 's/^/  /'
+
+echo
+echo "== 3. Unmodified checker on the broken copy"
+"${CHECKER[@]}" --root "$COPY" --json "$EVIDENCE/broken.json" --max-states 1500000 > "$EVIDENCE/broken.log" 2>&1
+BROKEN_EXIT=$?
+sed 's/^/  /' "$EVIDENCE/broken.log" | grep -v "^  *state:" | sed -n '/== Source mapping/,$p'
+echo
+echo "== 3b. Approval model on the broken copy with exactly-once delivery (no replay assumption)"
+"${CHECKER[@]}" --root "$COPY" --model approval --deliveries 1 --json "$EVIDENCE/broken-once.json" > "$EVIDENCE/broken-once.log" 2>&1
+sed 's/^/  /' "$EVIDENCE/broken-once.log" | grep -v "^  *state:" | sed -n '/== Model/,$p'
+
+echo
+echo "== 4. Discard the copy"
+rm -rf "$COPY"; [ -e "$COPY" ] && echo "  copy still present" || echo "  removed $COPY"
+COPY=""
+
+echo
+echo "== 5. Restored baseline"
+"${CHECKER[@]}" --root "$ROOT" --json "$EVIDENCE/restored.json" > "$EVIDENCE/restored.log" 2>&1
+RESTORED_EXIT=$?
+grep -E "RESULT:|mapping status" "$EVIDENCE/restored.log" | sed 's/^/  /'
+
+echo
+echo "== 6. Control verdict"
+python3 -I - "$EVIDENCE" "$BASE_EXIT" "$BROKEN_EXIT" "$RESTORED_EXIT" <<'PY'
+import json, sys
+ev, base_exit, broken_exit, restored_exit = sys.argv[1], *map(int, sys.argv[2:])
+load = lambda n: json.load(open(f"{ev}/{n}.json"))
+b, x, r, once = load("baseline"), load("broken"), load("restored"), load("broken-once")
+verdicts = lambda d: {p: v for m in d["models"].values() for p, v in m["verdicts"].items()}
+vb, vx, vr = verdicts(b), verdicts(x), verdicts(r)
+ok = True
+def need(cond, text):
+    global ok
+    print(f"  {'ok ' if cond else 'BAD'} {text}")
+    ok &= bool(cond)
+drift = {f["file"] for f in x["mapping"]["files"] if not f["fresh"]}
+missing = {a["id"] for a in x["mapping"]["anchors"] if not a["found"]}
+need(broken_exit == 1, f"broken copy exits 1 (COUNTEREXAMPLE): got {broken_exit}")
+need(x["mapping"]["stale"] and {"lib/commerce/checkout.ts", "lib/admin/store-ops.ts"} <= drift,
+     f"automatic drift detection: fingerprints changed for {sorted(drift)}")
+need({"C5_PAY_REQUIRES_NEW", "A3_SNAPSHOT_BOUND"} <= missing,
+     f"anchor-derived guards switched off: {sorted(missing)}")
+newly = sorted(p for p, v in vx.items() if v == "COUNTEREXAMPLE" and vb.get(p) != "COUNTEREXAMPLE")
+need({"CK4_LEGAL_ORDER_TRANSITIONS", "CK5_PAID_AT_MOST_ONCE"} <= set(newly), "M1 caught: CK4 and CK5 newly violated")
+need("AP3_APPLIED_MATCHES_SHOWN_SNAPSHOT" in newly, "M2 caught: AP3 newly violated")
+need(once["models"]["owner-approval"]["verdicts"]["AP3_APPLIED_MATCHES_SHOWN_SNAPSHOT"] == "COUNTEREXAMPLE",
+     "M2 caught without the replay assumption (--deliveries 1): AP3 counterexample")
+print(f"  newly violated in broken copy: {newly}")
+need(vr == vb and restored_exit == base_exit, f"restored verdicts identical to baseline (exit {restored_exit} == {base_exit})")
+need(not r["mapping"]["stale"] and r["mapping"]["files"] == b["mapping"]["files"],
+     "restored mapping FRESH with unchanged fingerprints")
+print("  manual mapping review still required for changes outside the anchored literals")
+print(f"CONTROL: {'PASS' if ok else 'FAIL'}")
+sys.exit(0 if ok else 1)
+PY
