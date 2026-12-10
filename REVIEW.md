@@ -35,6 +35,7 @@ Standing narrow auto-merge (no owner GO needed). All of these must hold:
 1. The PR changes ONLY docs, tests, CI config, `REVIEW.md`/ship docs/PR templates, or internal scripts not part of the running app.
 2. It touches ZERO app code users run, backend, database/migrations, auth, money, production config/env, or dependencies/lockfiles.
 3. CI is green, verify passed, one review passed, and proof is in the PR.
+   A repo with no CI can still use the standing narrow auto-merge rule (docs, tests, CI config, `REVIEW.md`/ship docs/PR templates, or internal scripts not part of the running app), if the PR has the real output of the repo's test and lint runs (command, exit code, summary) pasted in it at the exact head being merged. Everything else in the rule is unchanged.
 4. The exact verified head is merged.
 5. The PR link and a one-line summary are logged on the tracking Orca item for the morning update.
 
