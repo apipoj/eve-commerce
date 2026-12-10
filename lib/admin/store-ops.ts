@@ -25,6 +25,14 @@ function assertSnapshot(row: Product, expected: ProductSnapshot) {
   const current = productSnapshot(row);
   if (Object.keys(current).some((key) => current[key as keyof ProductSnapshot] !== expected[key as keyof ProductSnapshot])) throw new StaleOwnerWrite();
 }
+type AuditRow = typeof ownerAuditLog.$inferSelect;
+export const INTERACTION_UNIQUE_INDEX = "owner_audit_log_interaction_id_key";
+function isInteractionConflict(error: unknown) {
+  for (let e = error as { code?: string; constraint?: string; cause?: unknown; } | undefined; e; e = e.cause as typeof e) {
+    if (e.code === "23505" && e.constraint === INTERACTION_UNIQUE_INDEX) return true;
+  }
+  return false;
+}
 function productCas(row: Product) {
   return and(eq(products.id, row.id), eq(products.stock, row.stock), eq(products.priceThbSatang, row.priceThbSatang),
     row.compareAtThbSatang === null ? isNull(products.compareAtThbSatang) : eq(products.compareAtThbSatang, row.compareAtThbSatang),
@@ -34,10 +42,34 @@ function productCas(row: Product) {
 export function createStoreOps<T extends Record<string, unknown>>(db: NodePgDatabase<T>, config: DemoConfig = process.env) {
   async function perform<K extends OperationName>(actorId: string, name: K, rawInput: OperationInputs[K], options: { dryRun?: boolean; interactionId?: string; } = {}) {
     const input = operationSchemas[name].parse(rawInput);
+    const interactionId = options.dryRun ? undefined : options.interactionId;
+    async function recorded() {
+      if (!interactionId) return undefined;
+      const [prior] = await db.select().from(ownerAuditLog).where(eq(ownerAuditLog.interactionId, interactionId)).limit(1);
+      return prior;
+    }
+    // The change is in effect (applied: true) but this delivery wrote nothing (replayed: true).
+    // The ids are rebuilt from the audit row so the storefront is revalidated again.
+    async function replayed(prior: AuditRow) {
+      if (prior.actorId !== actorId || prior.tool !== name) throw new InvalidOwnerWrite("คำขอนี้ถูกใช้แล้ว / This approval was already used");
+      let changedProductIds: string[] = [];
+      if (prior.targetType === "product") changedProductIds = [prior.targetId];
+      else if (prior.targetType === "discount" && Array.isArray(prior.before)) changedProductIds = (prior.before as ProductSnapshot[]).map((p) => p.id);
+      else if ((prior.after as { status?: string; } | null)?.status === "cancelled") {
+        const lines = await db.select({ productId: orderItems.productId }).from(orderItems).where(eq(orderItems.orderId, prior.targetId)).orderBy(orderItems.productId);
+        changedProductIds = lines.map((line) => line.productId);
+      }
+      return { applied: true, replayed: true, targetId: prior.targetId, before: prior.before, after: prior.after, changedProductIds };
+    }
     return db.transaction(async (tx) => {
       // Lock role while applying so a concurrent revocation cannot authorize half a write.
       const [actor] = await tx.select({ role: user.role }).from(user).where(eq(user.id, actorId)).for("share");
       if (actor?.role !== "owner" || !ownerRoleEnabled(actorId, config)) throw new OwnerRequired();
+      // eve delivers an approved call at least once: a re-delivery returns the recorded result and never writes again.
+      if (interactionId) {
+        const [prior] = await tx.select().from(ownerAuditLog).where(eq(ownerAuditLog.interactionId, interactionId)).limit(1);
+        if (prior) return replayed(prior);
+      }
       let before: unknown;
       let after: unknown;
       let targetType = "product";
@@ -155,9 +187,16 @@ export function createStoreOps<T extends Record<string, unknown>>(db: NodePgData
       }
       if (!options.dryRun) await tx.insert(ownerAuditLog).values({
         id: crypto.randomUUID(), actorId, tool: name, targetType, targetId,
-        input, before, after, status: "applied", interactionId: options.interactionId
+        input, before, after, status: "applied", interactionId
       });
-      return { applied: !options.dryRun, targetId, before, after, changedProductIds };
+      return { applied: !options.dryRun, replayed: false, targetId, before, after, changedProductIds };
+    }).catch(async (error: unknown) => {
+      // A concurrent delivery of the same call lost the race: the unique index on
+      // owner_audit_log.interaction_id rolled back its whole write.
+      if (!(error instanceof StaleOwnerWrite) && !isInteractionConflict(error)) throw error;
+      const prior = await recorded();
+      if (!prior) throw error;
+      return replayed(prior);
     });
   }
   return { perform };

@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "reviewed_revision": "dcab28c1b4838f3f9fecd8a2a561ac3e8416d66d",
+  "reviewed_revision": "d268353 + issue #7 fix (branch apipoj/fix-7-checkout-approval-invariants)",
   "reviewed_on": "2026-12-10",
   "dependency_pins": [
     {
@@ -13,12 +13,14 @@
   "files": {
     "lib/admin/approval.ts": "3d36cc5379045006b96b0db9c4193f862dda80720b3d7c31300db2e75ecae66e",
     "lib/admin/identity.ts": "676e40f2fc8a2e72981aaff47a2cdd59488e7ba856014831deeeb034cf30ad91",
-    "lib/admin/owner-tools.ts": "f1a8f87c2a93e4259019960b2e8a0d84d5a69509dd7042454e93d4a15df12481",
+    "lib/admin/owner-tools.ts": "c7182665d548173b03ee348a0983f4df3695fd8c4a50c14a3fe3917399624e09",
     "lib/admin/store-input.ts": "4c1c035386c01ad7f698f89ea66fabb7197d1fa5c07c9686a4ddb703c95cacf1",
-    "lib/admin/store-ops.ts": "d40ccdf92a6d24e6e41b12541d81430306f5c210b3b8ec1da69759ea6a3fd581",
-    "lib/commerce/checkout.ts": "64e7e09bb395ddb2136ab24a0bcc8975ead8fbd283b2f6aedbebf01db1504d5a",
+    "lib/admin/store-ops.ts": "8b7dd54b1cdfc2b3d6e5402c6c5e8d48584307f559bb5c89892c4b654efc2086",
+    "lib/commerce/checkout.ts": "9464911538116a71864479b543d364447071cda68d8cd91925885fd43efc5d6a",
     "lib/commerce/payment-link.ts": "fb968a56b8bd2c1bdc89a3fe9052c99dade54857e1c40546ce997b6b82db9445",
-    "lib/db/schema/commerce.ts": "7b08ac157ef36804917764d14a15e9e548d9e8f6e3df22a0134dec5cde384f31"
+    "lib/db/schema/admin.ts": "35a0acff4815ddcae742d7ea45eeb6dfd5f00e6f3766e167d85145557971419d",
+    "lib/db/schema/commerce.ts": "7b08ac157ef36804917764d14a15e9e548d9e8f6e3df22a0134dec5cde384f31",
+    "migrations/postgres/0005_owner_audit_interaction_unique.sql": "0db6504515177e7a90e8dc97eddf061360b16e44a356c30cfaad689d15ab89fa"
   },
   "anchors": [
     {
@@ -62,8 +64,19 @@
       "symbol": "createOrder",
       "scope_start": "async function createOrder(",
       "scope_end": "async function getOrder(",
-      "literal": "await tx.delete(cartItems).where(eq(cartItems.shopperId, shopperId));",
-      "transition": "checkout_commit: delete every current cart row of the shopper"
+      "literal": "await tx.delete(cartItems).where(and(eq(cartItems.shopperId, shopperId), inArray(cartItems.productId, lines.map((line) => line.productId))));",
+      "transition": "checkout_commit: delete exactly the claimed (locked) cart lines of the shopper"
+    },
+    {
+      "id": "C11_CART_ROW_LOCK",
+      "model": "checkout",
+      "drives": "cart_lock",
+      "file": "lib/commerce/checkout.ts",
+      "symbol": "createOrder",
+      "scope_start": "async function createOrder(",
+      "scope_end": "async function getOrder(",
+      "literal": ".for(\"update\", { of: cartItems });",
+      "transition": "checkout_read: SELECT ... FOR UPDATE OF cart_items claims the cart lines; a second Place order on the same cart waits, then reads the lines deleted (EMPTY_CART)"
     },
     {
       "id": "C5_PAY_REQUIRES_NEW",
@@ -229,6 +242,73 @@
       "scope_end": null,
       "literal": "return { type: \"denied\" as const, reason: denialReason(error) };",
       "transition": "request: a failed dry-run denies instead of asking"
+    },
+    {
+      "id": "A8_EXECUTION_KEY_PASSED",
+      "model": "approval",
+      "drives": "interaction_unique",
+      "file": "lib/admin/owner-tools.ts",
+      "symbol": "createOwnerTools.write().execute",
+      "scope_start": "async execute(input, ctx) {",
+      "scope_end": "async function readOwner(",
+      "literal": "const result = await ops.perform(actor, name, input, { interactionId: approvedCallKey(ctx) });",
+      "transition": "execute: every approved write carries the durable call identity"
+    },
+    {
+      "id": "A8B_EXECUTION_KEY_DURABLE",
+      "model": "approval",
+      "drives": "interaction_unique",
+      "file": "lib/admin/owner-tools.ts",
+      "symbol": "approvedCallKey",
+      "scope_start": "export function approvedCallKey(",
+      "scope_end": "export function createOwnerTools<",
+      "literal": "return `${ctx.session.id}:${ctx.callId}`;",
+      "why": "eve 1.2.0 ToolContext.callId: 'the same callId carried by the call's stream events and its ApprovalContext'; ctx.to(): 'The tool runs again when its step retries, so pass idempotencyKey: ${ctx.session.id}:${ctx.callId} to deliver once. callId alone is unique only within this session' (node_modules/eve/dist/src/tools/definition.d.ts).",
+      "transition": "execute: the key is stable across re-deliveries of one call and distinct across sessions"
+    },
+    {
+      "id": "A9_AUDIT_STORES_KEY",
+      "model": "approval",
+      "drives": "interaction_unique",
+      "file": "lib/admin/store-ops.ts",
+      "symbol": "createStoreOps.perform",
+      "scope_start": "async function perform<",
+      "scope_end": "return { perform };",
+      "literal": "input, before, after, status: \"applied\", interactionId",
+      "transition": "execute: the audit row, written in the same transaction as the store write, records the key"
+    },
+    {
+      "id": "A10_INTERACTION_UNIQUE_SCHEMA",
+      "model": "approval",
+      "drives": "interaction_unique",
+      "file": "lib/db/schema/admin.ts",
+      "symbol": "ownerAuditLog",
+      "scope_start": "export const ownerAuditLog = pgTable(",
+      "scope_end": "export type DiscountItem",
+      "literal": "uniqueIndex(\"owner_audit_log_interaction_id_key\").on(t.interactionId).where(sql`${t.interactionId} IS NOT NULL`)",
+      "transition": "execute: at most one committed audit row, so at most one committed write, per approved call"
+    },
+    {
+      "id": "A10B_INTERACTION_UNIQUE_MIGRATION",
+      "model": "approval",
+      "drives": "interaction_unique",
+      "file": "migrations/postgres/0005_owner_audit_interaction_unique.sql",
+      "symbol": "0005 migration",
+      "scope_start": "CREATE UNIQUE INDEX",
+      "scope_end": null,
+      "literal": "CREATE UNIQUE INDEX IF NOT EXISTS owner_audit_log_interaction_id_key\n  ON owner_audit_log (interaction_id)\n  WHERE interaction_id IS NOT NULL;",
+      "transition": "execute: the unique index exists in the database the app runs on"
+    },
+    {
+      "id": "A11_REPLAY_RETURNS_RECORDED",
+      "model": "approval",
+      "drives": null,
+      "file": "lib/admin/store-ops.ts",
+      "symbol": "createStoreOps.perform",
+      "scope_start": "async function perform<",
+      "scope_end": "return { perform };",
+      "literal": "if (prior) return replayed(prior);",
+      "transition": "execute: a re-delivery returns the recorded result (applied: true, replayed: true, product ids rebuilt for revalidation) and writes nothing (UX; the unique index is the guarantee)"
     }
   ]
 }

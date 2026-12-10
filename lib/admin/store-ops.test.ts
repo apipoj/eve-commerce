@@ -14,6 +14,7 @@ import { createDashboard } from "./dashboard.ts";
 import { createCheckout } from "../commerce/checkout.ts";
 import { ownerApprovalPolicy } from "./approval.ts";
 import { revalidateStore } from "./revalidate.ts";
+import { createOwnerTools } from "./owner-tools.ts";
 
 const databaseUrl = process.env.DATABASE_URL;
 const dbOptions = { skip: databaseUrl ? false : "DATABASE_URL is not set" };
@@ -242,4 +243,124 @@ test("discount policy and write reject rounded prices at or above the original",
       assert.equal((await f.row()).priceThbSatang, sale);
     }
   }
+}));
+
+function ownerToolContext(f: { actorId: string; }, sessionId: string, callId: string) {
+  const principal = { principalType: "user", principalId: `better-auth:${f.actorId}`, authenticator: "better-auth-owner", issuer: "eve-commerce-owner", attributes: { role: "owner" } };
+  return { session: { id: sessionId, auth: { current: principal, initiator: principal } }, callId } as never;
+}
+async function auditFor(f: { db: Awaited<ReturnType<typeof fixture>>["db"]; actorId: string; }) {
+  return f.db.select().from(ownerAuditLog).where(eq(ownerAuditLog.actorId, f.actorId));
+}
+
+test("a re-delivered approved execution never applies twice, even after the snapshot comes back (AP4 ABA)", dbOptions, async () => run(async (f) => {
+  const tools = createOwnerTools(f.db, async () => { });
+  const execute = tools["owner-set-stock"].execute as (input: unknown, ctx: never) => Promise<{ applied: boolean; replayed: boolean; changedProductIds: string[]; }>;
+  await f.db.update(products).set({ stock: 1 }).where(eq(products.id, f.ids[0]!));
+  const input = { productId: f.ids[0]!, expected: await f.snap(), mode: "adjust" as const, quantity: 1 };
+  const ctx = ownerToolContext(f, `session-${randomUUID()}`, "call-1");
+  const first = await execute(input, ctx);
+  assert.equal(first.applied, true);
+  assert.equal(first.replayed, false);
+  assert.equal((await f.row()).stock, 2);
+  // A shopper order takes the unit back: the product returns to the exact values the approval showed.
+  await f.db.update(products).set({ stock: 1 }).where(eq(products.id, f.ids[0]!));
+  const replay = await execute(input, ctx);
+  // The change is in effect (the card must not show it as failed), but this delivery wrote nothing.
+  assert.equal(replay.applied, true);
+  assert.equal(replay.replayed, true);
+  assert.deepEqual(replay.changedProductIds, [f.ids[0]!]);
+  assert.equal((await f.row()).stock, 1);
+  const rows = await auditFor(f);
+  assert.equal(rows.length, 1);
+  assert.match(rows[0]?.interactionId ?? "", /^session-[0-9a-f-]+:call-1$/);
+  // The same call id in another session is a different interaction.
+  const other = await execute(input, ownerToolContext(f, `session-${randomUUID()}`, "call-1"));
+  assert.equal(other.replayed, false);
+  assert.equal((await f.row()).stock, 2);
+}));
+
+test("concurrent duplicate deliveries of one approved execution apply once (AP4)", dbOptions, async () => run(async (f) => {
+  const tools = createOwnerTools(f.db, async () => { });
+  const execute = tools["owner-set-price"].execute as (input: unknown, ctx: never) => Promise<{ applied: boolean; replayed: boolean; }>;
+  const input = { productId: f.ids[0]!, expected: await f.snap(), priceThb: 120 };
+  const ctx = ownerToolContext(f, `session-${randomUUID()}`, "call-price");
+  const results = await Promise.allSettled([execute(input, ctx), execute(input, ctx), execute(input, ctx)]);
+  const wrote = results.filter((r) => r.status === "fulfilled" && r.value.applied && !r.value.replayed);
+  assert.equal(wrote.length, 1);
+  assert.ok(results.every((r) => r.status === "fulfilled" && r.value.applied), "every delivery reports the change as in effect");
+  assert.equal((await f.row()).priceThbSatang, 12000);
+  assert.equal((await auditFor(f)).length, 1);
+  // Back to the shown price: the replay must still be refused.
+  await f.db.update(products).set({ priceThbSatang: 10000 }).where(eq(products.id, f.ids[0]!));
+  const replay = await execute(input, ctx);
+  assert.equal(replay.replayed, true);
+  assert.equal((await f.row()).priceThbSatang, 10000);
+  assert.equal((await auditFor(f)).length, 1);
+}));
+
+test("the audit log refuses a second row for one interaction id (AP4 DB backstop)", dbOptions, async () => run(async (f) => {
+  const interactionId = `session-${randomUUID()}:call-db`;
+  const row = { actorId: f.actorId, tool: "owner-set-stock", targetType: "product", targetId: f.ids[0]!, input: {}, before: {}, after: {}, status: "applied", interactionId };
+  await f.db.insert(ownerAuditLog).values({ id: randomUUID(), ...row });
+  await assert.rejects(f.db.insert(ownerAuditLog).values({ id: randomUUID(), ...row }), (error: unknown) => {
+    const code = (error as { code?: string; cause?: { code?: string; }; }).cause?.code ?? (error as { code?: string; }).code;
+    return code === "23505";
+  });
+  await f.db.insert(ownerAuditLog).values([{ id: randomUUID(), ...row, interactionId: null }, { id: randomUUID(), ...row, interactionId: null }]);
+}));
+
+async function waitForLockWait(db: Awaited<ReturnType<typeof fixture>>["db"], pattern: string) {
+  for (let i = 0; i < 200; i++) {
+    const { rows } = await db.$client.query("select count(*)::int as n from pg_stat_activity where wait_event_type = 'Lock' and query ilike $1", [pattern]);
+    if (rows[0]?.n > 0) return;
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+  throw new Error(`no backend waited on a lock for ${pattern}`);
+}
+
+test("a delivery racing an uncommitted duplicate is rolled back by the unique index and replays (AP4 race)", dbOptions, async () => run(async (f) => {
+  const interactionId = `session-${randomUUID()}:call-race`;
+  const input = { productId: f.ids[0]!, expected: await f.snap(), mode: "adjust" as const, quantity: 1 };
+  const holder = await f.db.$client.connect();
+  try {
+    // Another delivery of the same call has written its audit row but not committed yet.
+    await holder.query("BEGIN");
+    await holder.query("INSERT INTO owner_audit_log (id, actor_id, tool, target_type, target_id, input, before, after, status, interaction_id) VALUES ($1, $2, 'owner-set-stock', 'product', $3, '{}', $4, $5, 'applied', $6)",
+      [randomUUID(), f.actorId, f.ids[0]!, JSON.stringify(input.expected), JSON.stringify({ ...input.expected, stock: 11 }), interactionId]);
+    const pending = f.ops.perform(f.actorId, "owner-set-stock", input, { interactionId });
+    await waitForLockWait(f.db, "%insert into \"owner_audit_log\"%");
+    await holder.query("COMMIT");
+    const result = await pending;
+    assert.equal(result.replayed, true);
+    assert.equal(result.applied, true);
+    assert.deepEqual(result.changedProductIds, [f.ids[0]!]);
+  } finally {
+    await holder.query("ROLLBACK").catch(() => { });
+    holder.release();
+  }
+  assert.equal((await f.row()).stock, 10, "the racing write was rolled back");
+  assert.equal((await f.db.select().from(ownerAuditLog).where(eq(ownerAuditLog.interactionId, interactionId))).length, 1);
+}));
+
+test("a replayed order cancel revalidates the cancelled order's products", dbOptions, async () => run(async (f) => {
+  const orderId = await f.order("new", 2);
+  const input = { orderId, expectedStatus: "new" as const, action: "cancel" as const };
+  const interactionId = `session-${randomUUID()}:call-cancel`;
+  const first = await f.ops.perform(f.actorId, "owner-update-order", input, { interactionId });
+  assert.equal(first.replayed, false);
+  const replay = await f.ops.perform(f.actorId, "owner-update-order", input, { interactionId });
+  assert.equal(replay.replayed, true);
+  assert.deepEqual(replay.changedProductIds, [f.ids[0]!]);
+  assert.equal((await f.row()).stock, 12, "stock returned once");
+}));
+
+test("owner tool execute refuses a call without a durable interaction id", dbOptions, async () => run(async (f) => {
+  const tools = createOwnerTools(f.db, async () => { });
+  const execute = tools["owner-set-stock"].execute as (input: unknown, ctx: never) => Promise<unknown>;
+  const input = { productId: f.ids[0]!, expected: await f.snap(), mode: "adjust" as const, quantity: 1 };
+  await assert.rejects(execute(input, ownerToolContext(f, "", "call-x")));
+  await assert.rejects(execute(input, ownerToolContext(f, "session-x", "")));
+  assert.equal((await f.row()).stock, 10);
+  assert.equal((await auditFor(f)).length, 0);
 }));

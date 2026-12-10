@@ -174,3 +174,36 @@ rejection, and updated storefront/catalog prices. Use only fake products and
 mock payments. Discounts have no automatic expiry: end them explicitly in chat.
 The local-only `pnpm db:restore-demo` updates existing seed products and records a
 reset audit row without deleting any rows.
+
+## Owner approval idempotency migration 0005
+
+`0005_owner_audit_interaction_unique.sql` adds a partial unique index on
+`owner_audit_log.interaction_id` (`WHERE interaction_id IS NOT NULL`). Owner store
+writes now record `<eve session id>:<call id>` there, so an approved call that eve
+delivers twice changes the store once: the second delivery returns the recorded
+result (`applied: true, replayed: true`) without writing, and a concurrent duplicate
+is rolled back by the index. Rows written before
+this change have `interaction_id` NULL and are unaffected, so the index builds on
+existing data. It is hand-written, additive and safe to apply again.
+
+Production builds apply it through `pnpm db:migrate`. For a hand-applied upgrade,
+execute the complete file, then record its ledger row in the same transaction
+(SHA-256 of the exact file bytes, journal `when`):
+
+```sql
+INSERT INTO drizzle.__drizzle_migrations (hash, created_at)
+SELECT expected.hash, expected.created_at
+FROM (VALUES
+  ('0db6504515177e7a90e8dc97eddf061360b16e44a356c30cfaad689d15ab89fa', 1796896800000::bigint)
+) AS expected(hash, created_at)
+WHERE NOT EXISTS (
+  SELECT 1 FROM drizzle.__drizzle_migrations AS existing
+  WHERE existing.created_at = expected.created_at
+);
+```
+
+Apply it before any deploy of this code reaches that database. Without the index,
+a re-delivery that arrives after the first one committed is still refused by the
+recorded-result check, but a delivery that starts before the first commits can
+still apply a second time if the product returns to the shown values in between.
+The index is what closes that race.

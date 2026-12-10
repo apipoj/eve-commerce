@@ -203,10 +203,11 @@ if (cd "$ROOT" && pnpm db:migrate) > "$EVIDENCE/migrate.log" 2>&1; then
   APPLIED="$(psql_c 'select count(*) from drizzle.__drizzle_migrations' 2>&1)"
   TABLES="$(psql_c "select count(*) from information_schema.tables where table_schema='public' and table_name in ('products','cart_items','orders','order_items','owner_audit_log','discounts','auth_user')" 2>&1)"
   ROLECOL="$(psql_c "select count(*) from information_schema.columns where table_name='auth_user' and column_name='role'" 2>&1)"
-  if [ "$APPLIED" = "$JOURNAL_COUNT" ] && [ "$TABLES" = "7" ] && [ "$ROLECOL" = "1" ]; then
-    record C01.2 PASS "Migrations applied and schema usable" "$JOURNAL_COUNT migrations recorded, 7 commerce/admin tables, auth_user.role" "migrations=$APPLIED tables=$TABLES role_column=$ROLECOL"
+  INTERACTION_UNIQUE="$(psql_c "select count(*) from pg_indexes where tablename='owner_audit_log' and indexname='owner_audit_log_interaction_id_key' and indexdef like 'CREATE UNIQUE INDEX%(interaction_id)%WHERE (interaction_id IS NOT NULL)'" 2>&1)"
+  if [ "$APPLIED" = "$JOURNAL_COUNT" ] && [ "$TABLES" = "7" ] && [ "$ROLECOL" = "1" ] && [ "$INTERACTION_UNIQUE" = "1" ]; then
+    record C01.2 PASS "Migrations applied and schema usable" "$JOURNAL_COUNT migrations recorded, 7 commerce/admin tables, auth_user.role, unique owner_audit_log.interaction_id" "migrations=$APPLIED tables=$TABLES role_column=$ROLECOL interaction_unique=$INTERACTION_UNIQUE"
   else
-    record C01.2 FAIL "Migrations applied and schema usable" "$JOURNAL_COUNT migrations recorded, 7 commerce/admin tables, auth_user.role" "migrations=$APPLIED tables=$TABLES role_column=$ROLECOL"
+    record C01.2 FAIL "Migrations applied and schema usable" "$JOURNAL_COUNT migrations recorded, 7 commerce/admin tables, auth_user.role, unique owner_audit_log.interaction_id" "migrations=$APPLIED tables=$TABLES role_column=$ROLECOL interaction_unique=$INTERACTION_UNIQUE"
   fi
 else
   record C01.2 FAIL "Migrations applied and schema usable" "pnpm db:migrate exit 0" "exit nonzero, see migrate.log"

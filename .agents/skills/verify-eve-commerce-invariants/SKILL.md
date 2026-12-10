@@ -1,6 +1,6 @@
 ---
 name: verify-eve-commerce-invariants
-description: Exhaustive bounded model check of two eve-commerce invariants. (1) Checkout money and order state under concurrent checkout, payment retry, link expiry and owner cancel/fulfil. (2) The owner approval state machine and authorization boundary under concurrent approve/reject/execute, stale snapshots, role revocation and replayed execution. Each guard is tied to an exact source anchor, with fingerprints for drift. Use after changing lib/commerce/checkout.ts, lib/commerce/payment-link.ts, lib/admin/store-ops.ts, lib/admin/approval.ts, lib/admin/identity.ts, lib/admin/owner-tools.ts, or the eve version.
+description: Exhaustive bounded model check of two eve-commerce invariants. (1) Checkout money and order state under concurrent checkout, payment retry, link expiry and owner cancel/fulfil. (2) The owner approval state machine and authorization boundary under concurrent approve/reject/execute, stale snapshots, role revocation and replayed execution. Each guard is tied to an exact source anchor, with fingerprints for drift. Use after changing lib/commerce/checkout.ts, lib/commerce/payment-link.ts, lib/admin/store-ops.ts, lib/admin/approval.ts, lib/admin/identity.ts, lib/admin/owner-tools.ts, lib/db/schema/admin.ts, the owner_audit_log interaction index migration, or the eve version.
 ---
 
 # Verify eve-commerce invariants
@@ -39,11 +39,11 @@ bash .agents/skills/verify-eve-commerce-invariants/bin/verify-eve-commerce-invar
 #          --witness-traces
 ```
 
-It runs about 25 s in total: checkout-money explores 973,096 states and approval explores 79,506 states.
+It runs about 3 s in total: checkout-money explores 187,947 states and approval explores 78,228 states.
 
 ## Reading the result
 
-The checker is `model/checker.py` 1.0.0. It does an explicit-state breadth-first search, so every counterexample printed is a shortest trace. The `RESULT:` line lists the violated property IDs, which makes a new failure easy to spot even when the baseline is already nonzero.
+The checker is `model/checker.py` 1.1.0. It does an explicit-state breadth-first search, so every counterexample printed is a shortest trace. The `RESULT:` line lists the violated property IDs, which makes a new failure easy to spot even when the baseline is already nonzero.
 
 | Exit | Status | Meaning |
 | --- | --- | --- |
@@ -57,17 +57,17 @@ Per-property verdicts are printed even when the overall status is nonzero.
 
 **Witnesses** are non-vacuity checks. They show the model actually reaches the interesting behavior, so an over-constrained model cannot pass trivially:
 
-- checkout-money: order paid, fulfilled, cancelled, a two-line order, a payment retry that returns ok, an expired link refused, a cancelled order not payable, a relink refused after pay, an insufficient-stock rollback, and an empty cart refused;
-- owner-approval: an approved write applied, a stale approval refused, a rejected request, a revoked owner refused, another principal refused, a request denied at policy, and a replayed execution refused.
+- checkout-money: order paid, fulfilled, cancelled, a two-line order, a payment retry that returns ok, an expired link refused, a cancelled order not payable, a relink refused after pay, an insufficient-stock rollback, an empty cart refused, and a cart line added during an in-flight checkout kept in the cart;
+- owner-approval: an approved write applied, a stale approval refused, a rejected request, a revoked owner refused, another principal refused, a request denied at policy, a replayed execution refused, and a replay refused after the product returned to the shown values (the ABA case).
 
-## Baseline verdict at dcab28c
+## Verdict after the issue #7 fix
 
-The baseline exits 1 because of two counterexamples. Both are preserved as findings, and neither the product code nor the properties were changed to hide them.
+Both models exit 0: every property is `EXHAUSTIVE_BOUNDED_PASS`, all 19 witnesses are reached, and the mapping is FRESH. With `--deliveries 1` the approval model also passes (44,977 states, 6 witnesses).
 
-- **CK6 COUNTEREXAMPLE (genuine product defect)**: two Place order submits read the same cart before either commits, and both commit, giving 2 payable orders for 1 towel. Every step maps to `createOrder` (cart read without a lock, then a conditional stock decrement that succeeds while stock remains, then the cart delete). It was reproduced live against the real app: 6 parallel `createOrderAction` posts with one towel in the cart created 4 `new` orders of 199 THB. Fix direction (not applied): lock or claim the cart rows inside the transaction (`SELECT ... FOR UPDATE` on `cart_items`, or delete with `RETURNING` and build the order from the deleted rows), or add an idempotency key per submit.
-- **AP4 COUNTEREXAMPLE (conditional finding)**: if eve delivers one approved execution twice, the second delivery passes the snapshot check whenever the product has returned to the shown values (ABA). For example, stock goes 1 to 2 by the approved +1, a shopper order takes it back to 1, and the replay applies +1 again. Product code has no idempotency key: `interactionId` is accepted by `perform` but `owner-tools.ts` never passes it, and `owner_audit_log.interaction_id` is not unique. Whether this is reachable depends on eve 1.2.0 delivery semantics, which are assumed here and not verified. With `--deliveries 1` (eve runs each approved call exactly once), AP4 is `EXHAUSTIVE_BOUNDED_PASS` over 44,977 states.
+The baseline at `dcab28c` had two counterexamples (apipoj/eve-commerce#7). Both are fixed in product code. The properties were not weakened.
 
-All other properties are `EXHAUSTIVE_BOUNDED_PASS`, all 17 witnesses are reached, and the mapping is FRESH.
+- **CK6 (was a genuine defect)**: two Place order submits read the same cart before either committed, and both committed (live: 6 parallel posts with one towel made 4 payable orders). Fix: `createOrder` reads the cart with `SELECT ... FOR UPDATE OF cart_items` (anchor C11) and deletes exactly the claimed lines (C4). A second submit on the same cart waits for the first transaction, then finds those lines deleted and gets `EMPTY_CART`. A line added for another product meanwhile stays in the cart. Removing the lock brings the original 5-step counterexample back (control M3).
+- **AP4 (was conditional on eve re-delivery)**: a replayed approved execution passed the snapshot check whenever the product had returned to the shown values (ABA). Fix: the owner tool passes `<eve session id>:<call id>` as `interactionId` (A8, A8B), `perform` records it in the audit row written in the same transaction as the store write (A9), and a partial unique index on `owner_audit_log.interaction_id` (A10 schema, A10B migration `0005`) allows one committed write per approved call. A re-delivery returns the recorded result with `applied: true, replayed: true` and writes nothing (A11), so the approval card and the assistant still report the change as done. The witness `replay_after_aba_refused` reaches the old counterexample trace and shows the replay refused. Removing the key brings AP4 back (control M4).
 
 ## Broken-variant control
 
@@ -76,9 +76,11 @@ bash .agents/skills/verify-eve-commerce-invariants/bin/broken-variant-control [-
 ```
 
 1. Runs the baseline.
-2. Copies the tree to a temp dir and breaks two mapped guards in the copy only:
+2. Copies the tree to a temp dir and breaks four mapped guards in the copy only:
    - **M1** drops `eq(orders.status, "new")` from the paid UPDATE in `markOrderPaidByToken`;
-   - **M2** deletes `assertSnapshot(row, input.expected)` from `store-ops.ts`.
+   - **M2** deletes `assertSnapshot(row, input.expected)` from `store-ops.ts`;
+   - **M3** drops the cart row lock `.for("update", { of: cartItems })` from `createOrder`;
+   - **M4** stops `owner-tools.ts` from passing `approvedCallKey(ctx)` to `perform`.
 3. Runs the unmodified checker on the copy.
 4. Deletes the copy, reruns the baseline, and compares.
 
@@ -86,11 +88,14 @@ It requires all of the following:
 
 | Requirement | Detection type |
 | --- | --- |
+| Baseline exit 0, every property `EXHAUSTIVE_BOUNDED_PASS` | |
 | Exit 1 | |
-| Fingerprint drift on both files | Automatic |
-| Anchors C5 and A3 missing, so those guards are switched off in the model | Anchor-derived |
+| Fingerprint drift on `checkout.ts`, `store-ops.ts` and `owner-tools.ts` | Automatic |
+| Anchors C5, A3, C11 and A8 missing, so those guards are switched off in the model | Anchor-derived |
 | CK4 and CK5 newly violated (M1): cancelled then paid, and double pay | |
 | AP3 newly violated (M2): stale write applied | |
+| CK6 newly violated (M3): two payable orders from one cart | |
+| AP4 newly violated (M4): a replayed approval applies twice | |
 | AP3 also violated with `--deliveries 1`, so M2's detection does not lean on replay. Trace: O reads (100, 2), requests 100 to 120, approves; a shopper order lands; execute applies onto (100, 1). | |
 | Restored verdicts and fingerprints identical to the baseline | |
 
@@ -105,7 +110,8 @@ Written to `${TMPDIR:-/tmp}/verify-eve-commerce-invariants/<run>/`: `checker.log
 Mark the verdict stale and review `model/source-map.json` in the same PR when any of these change:
 
 - a covered file listed in `files`, including the order status enum in `lib/db/schema/commerce.ts` and the `expected` snapshot schema in `lib/admin/store-input.ts` (fingerprinted, not anchored, so drift there needs a manual review);
-- a transaction boundary in `createOrder`, `markOrderPaidByToken` or `perform`;
+- a transaction boundary or row lock in `createOrder`, `markOrderPaidByToken` or `perform`;
+- how the owner tool derives the approved call key, or the `owner_audit_log.interaction_id` unique index;
 - the order status set;
 - the payment-link format;
 - `ownerActor` or `isOwnerPrincipal`;

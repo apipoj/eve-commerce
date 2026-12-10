@@ -3,13 +3,15 @@
 #
 # 1. Copy the checked-out tree (tracked + untracked, not ignored) to a
 #    disposable temp dir. The real worktree is never modified.
-# 2. Plant three realistic bugs in the copy, one per entry point:
+# 2. Plant four realistic bugs in the copy:
 #      B1 app/api/admin/dashboard/route.ts  403 falls through: a revoked owner
 #         still reads the dashboard (pnpm test does not cover this route)
 #      B2 lib/commerce/checkout.ts          order total ignores quantity
 #      B3 app/api/catalog/route.ts          invalid query answers 200, not 400
+#      B4 lib/commerce/checkout.ts          createOrder reads the cart without
+#         the row lock (apipoj/eve-commerce#7: one cart, several orders)
 # 3. Run this worktree's unmodified runner with --root <copy>; require exit 1
-#    and FAIL on H04.6, H03.4 and H02.3.
+#    and FAIL on H04.6, H03.4, H02.3 and H03.10.
 # 4. Delete the copy, then rerun the clean baseline on the real root; require
 #    exit 0.
 #
@@ -68,6 +70,10 @@ plant "lib/commerce/checkout.ts" \
 plant "app/api/catalog/route.ts" \
   "{ status: 400, headers: CATALOG_RESPONSE_HEADERS }" \
   "{ status: 200, headers: CATALOG_RESPONSE_HEADERS }" "B3 catalog invalid query 200" || exit 2
+plant "lib/commerce/checkout.ts" \
+  '          .for("update", { of: cartItems });
+' \
+  "" "B4 cart read without row lock" || exit 2
 diff -ru "$ROOT/app/api/admin/dashboard/route.ts" "$COPY/app/api/admin/dashboard/route.ts" | sed 's/^/  /'
 diff -ru "$ROOT/lib/commerce/checkout.ts" "$COPY/lib/commerce/checkout.ts" | sed 's/^/  /'
 diff -ru "$ROOT/app/api/catalog/route.ts" "$COPY/app/api/catalog/route.ts" | sed 's/^/  /'
@@ -83,7 +89,7 @@ echo "failed checks: $FAILED"
 awk -F'\t' '$2=="FAIL"{printf "  FAIL %s %s\n    expected: %s\n    observed: %s\n", $1, $3, $4, $5}' "$BROKEN_RESULTS"
 OK=1
 [ "$BROKEN_EXIT" -eq 1 ] || { echo "control: expected runner exit 1, got $BROKEN_EXIT"; OK=0; }
-for id in H04.6 H03.4 H02.3; do
+for id in H04.6 H03.4 H02.3 H03.10; do
   case " $FAILED " in *" $id "*) echo "control: $id caught" ;; *) echo "control: $id NOT caught"; OK=0 ;; esac
 done
 
@@ -102,7 +108,7 @@ tail -6 "$EVIDENCE/baseline.out" | sed 's/^/  /'
 
 echo
 if [ "$OK" -eq 1 ]; then
-  echo "CONTROL: PASS (broken copy exit $BROKEN_EXIT with H04.6, H03.4, H02.3 failing; restored baseline exit $BASE_EXIT)"
+  echo "CONTROL: PASS (broken copy exit $BROKEN_EXIT with H04.6, H03.4, H02.3, H03.10 failing; restored baseline exit $BASE_EXIT)"
   exit 0
 fi
 echo "CONTROL: FAIL (see above)"
