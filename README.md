@@ -9,6 +9,12 @@ A Thai and English general-goods store with a shopping agent, built with [eve](h
 
 ![Eve Commerce English storefront: a header with search, cart, and chat links, and a hero that reads "30 everyday home goods. Browse the shelves or shop by chat." with links to the product grid and the shopping agent](docs/images/storefront-en.webp)
 
+**Demo video**
+
+[![Watch the Eve Commerce demo video on YouTube (2:42)](https://i.ytimg.com/vi/bHbXa9eWnbs/maxresdefault.jpg)](https://www.youtube.com/watch?v=bHbXa9eWnbs)
+
+[Watch the 2:42 demo on YouTube](https://www.youtube.com/watch?v=bHbXa9eWnbs)
+
 Review, proof, and shipping rules: [REVIEW.md](REVIEW.md).
 
 ## Try the buyer flow
